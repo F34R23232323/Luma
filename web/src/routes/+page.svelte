@@ -11,6 +11,7 @@
   import BulkTools from '#lib/BulkTools.svelte';
   import StatusPage from '#lib/StatusPage.svelte';
   import Upload from '#lib/Upload.svelte';
+  import { pastedImages } from '#lib/clipboard.ts';
   import ImageStudio from '#lib/ImageStudio.svelte';
   import Viewer from '#lib/Viewer.svelte';
   import Profiles from '#lib/Profiles.svelte';
@@ -678,11 +679,9 @@
     }
   }
   function paste(e: ClipboardEvent) {
-    if (page === 'editor') return;
-    if (!user || !can('upload') || (e.target as HTMLElement).matches('input,textarea')) return;
-    const files = Array.from(e.clipboardData?.files || []).filter((f) =>
-      f.type.startsWith('image/')
-    );
+    if (page === 'editor' || uploading || document.querySelector('[role="dialog"]')) return;
+    if (!user || !can('upload')) return;
+    const files = pastedImages(e);
     if (files.length) {
       e.preventDefault();
       uploadFiles = files;
@@ -941,7 +940,7 @@
             <div hidden={page !== 'editor'}>
               <ImageStudio
                 owner={user.id}
-                active={page === 'editor'}
+                active={page === 'editor' && !uploading}
                 canUpload={can('upload')}
                 canShare={can('share')}
                 {maxUploadMB}

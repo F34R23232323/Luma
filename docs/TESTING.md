@@ -131,3 +131,7 @@ These remaining checks require external credentials/services, native clients, ha
 ## Dashboard destination regression — 2026-11-27 (Windows)
 
 `npm run check` passed with zero errors/warnings. The new isolated Chrome regression passed: saved folder/path defaults are ignored by dashboard URL imports, and uploads opened inside a folder retain that destination. API responses are mocked; live deployment is not verified.
+
+## Clipboard images — 2026-11-27 (Windows)
+
+Three focused Chrome fixture tests passed: dashboard destination selection, repeated image paste into the same queue, editable-field preservation, denied clipboard permission guidance, and the editor clipboard button opening pixels without an upload request. `npm run check` passed with zero errors/warnings. Clipboard reads are simulated; real browser permissions and live upload/storage are not verified. Updated editor/upload documentation previews accompany the upload-form refresh.

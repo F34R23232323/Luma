@@ -12,6 +12,7 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Added
 
+- Clipboard buttons in the upload dialog and image editor, keyboard paste into an open upload queue, and browser-permission fallback guidance. Text fields retain normal paste behavior.
 - Public-source project documentation, MIT license, contributor guide and pull request template.
 - `AGENTS.md` with architecture, commands, data boundaries, maintenance guidance, and a commit/push workflow that keeps completed updates visible on GitHub.
 - Refined SVG logo, transparent PNG icon, outlined wordmark and illustrated README banner.

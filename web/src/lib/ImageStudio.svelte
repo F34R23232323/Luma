@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
+  import { pastedImages, readClipboardImages } from './clipboard';
   import { api, direct, thumb, copy, type Media } from './types';
   import {
     drawStudio,
@@ -56,6 +57,7 @@
   let dirty = $state(false);
   let savedAt = $state(0);
   let busy = $state(false);
+  let clipboardBusy = $state(false);
   let error = $state('');
   let link = $state('');
   let linkPublic = $state(false);
@@ -438,11 +440,24 @@
     }
   }
   function paste(e: ClipboardEvent) {
-    if (!active || busy || (e.target as HTMLElement)?.matches('input,textarea')) return;
-    const file = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
+    if (!active || busy || document.querySelector('[role="dialog"]')) return;
+    const file = pastedImages(e)[0];
     if (file) {
       e.preventDefault();
       void openFile(file);
+    }
+  }
+  async function pasteClipboard() {
+    clipboardBusy = true;
+    try {
+      const files = await readClipboardImages();
+      await openFile(files[0]);
+      if (files.length > 1)
+        toast('Opened the first clipboard image. The editor handles one image at a time.');
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      clipboardBusy = false;
     }
   }
 </script>
@@ -466,6 +481,9 @@
       <p>Blur a detail. Cover a block. Make it ready to share.</p>
     </div>
     <div class="actions">
+      <button class="button" disabled={busy || clipboardBusy} onclick={pasteClipboard}>
+        <Icon name="copy" />Paste image
+      </button>
       <button class="button" disabled={busy} onclick={() => projectInput.click()}>
         <Icon name="folder" />Open project
       </button><button class="button primary" disabled={busy} onclick={() => input.click()}>

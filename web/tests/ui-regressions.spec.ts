@@ -735,3 +735,86 @@ test('dashboard uploads ignore saved destinations and explicit folder uploads ke
   );
   expect(errors).toEqual([]);
 });
+
+async function pasteImage(page: Page, name: string, target = 'body') {
+  return page.evaluate(
+    ({ name, target }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 40;
+      canvas.height = 30;
+      const data = atob(canvas.toDataURL('image/png').split(',')[1]);
+      const file = new File([Uint8Array.from(data, (c) => c.charCodeAt(0))], name, {
+        type: 'image/png'
+      });
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      const event = new ClipboardEvent('paste', {
+        clipboardData: transfer,
+        bubbles: true,
+        cancelable: true
+      });
+      document.querySelector(target)!.dispatchEvent(event);
+      return event.defaultPrevented;
+    },
+    { name, target }
+  );
+}
+
+test('clipboard images append to the upload queue and text fields keep normal paste', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await mockUploads(page);
+  expect(await pasteImage(page, 'first.png')).toBe(true);
+  const dialog = page.getByRole('dialog', { name: 'Add to your library' });
+  await expect(dialog.getByText('first.png', { exact: true })).toBeVisible();
+  expect(await pasteImage(page, 'second.png')).toBe(true);
+  await expect(dialog.getByText('second.png', { exact: true })).toBeVisible();
+  await expect(dialog.locator('.upload-item')).toHaveCount(2);
+  await dialog.getByText('Import from a URL', { exact: false }).click();
+  expect(await pasteImage(page, 'ignored.png', 'input[type=url]')).toBe(false);
+  await expect(dialog.locator('.upload-item')).toHaveCount(2);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.clipboard, 'read', {
+      configurable: true,
+      value: async () => {
+        throw new DOMException('Denied', 'NotAllowedError');
+      }
+    })
+  );
+  await dialog.getByRole('button', { name: 'Paste images', exact: true }).click();
+  await expect(page.getByText(/Clipboard access was blocked/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('clipboard button opens images in the editor without uploading them', async ({ page }) => {
+  const errors = await mockApp(page);
+  await navigate(page, 'Image editor');
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('/uploads'))
+      uploads.push(request.url());
+  });
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.clipboard, 'read', {
+      configurable: true,
+      value: async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 320;
+        canvas.height = 200;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#b7a1ff';
+        ctx.fillRect(0, 0, 320, 200);
+        const blob = await new Promise<Blob>((resolve) =>
+          canvas.toBlob((blob) => resolve(blob!), 'image/png')
+        );
+        return [new ClipboardItem({ 'image/png': blob })];
+      }
+    })
+  );
+  await page.getByRole('button', { name: 'Paste image', exact: true }).click();
+  await expect(page.getByLabel('Image editing canvas', { exact: true })).toBeVisible();
+  await expect(page.getByText('320 × 200 px · 0 regions', { exact: true })).toBeVisible();
+  expect(uploads).toEqual([]);
+  expect(errors).toEqual([]);
+});

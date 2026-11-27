@@ -3,6 +3,7 @@
   import { onMount, untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
+  import { pastedImages, readClipboardImages } from './clipboard';
   import { api, bytes, type Folder, type Collection } from './types';
   let {
     maxUploadMB = 20,
@@ -74,6 +75,7 @@
   let dragging = $state(false);
   let url = $state('');
   let remoteBusy = $state(false);
+  let clipboardBusy = $state(false);
   let error = $state('');
   let remoteResult = $state('');
   type Pending = {
@@ -194,6 +196,22 @@
         intent: 'run',
         error: file.size > maxUploadMB * 1024 ** 2 ? `File exceeds ${maxUploadMB} MB limit.` : ''
       });
+  }
+  function paste(event: ClipboardEvent) {
+    const files = pastedImages(event);
+    if (!files.length) return;
+    event.preventDefault();
+    add(files);
+  }
+  async function pasteClipboard() {
+    clipboardBusy = true;
+    try {
+      add(await readClipboardImages());
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      clipboardBusy = false;
+    }
   }
   class UploadError extends Error {
     status: number;
@@ -434,6 +452,8 @@
   }
 </script>
 
+<svelte:window onpaste={paste} />
+
 <Modal title="Add to your library" subtitle="A new home for your next idea." close={dismiss} wide>
   <div
     class="upload-drop"
@@ -534,11 +554,14 @@
         </div>{/each}
     </section>{/if}
   <div class="upload-extra">
+    <button class="button small" disabled={clipboardBusy} onclick={pasteClipboard}>
+      <Icon name="copy" size={15} />Paste images
+    </button>
     <button class="button small" onclick={() => folderInput.click()}>
       <Icon name="folder" size={15} />Choose folder
     </button><button class="button small" onclick={() => cameraInput.click()}>
       <Icon name="camera" size={15} />Take photo
-    </button><span>Folders keep their structure.</span>
+    </button><span>Paste with Ctrl+V / ⌘V. Folders keep their structure.</span>
   </div>
   <div class="form-grid">
     <label>
@@ -547,7 +570,9 @@
         bind:value={options.folder}
         disabled={running}
       >
-        <option value={null}>No folder · library root</option>{#each folders as f}<option value={f.id}>
+        <option value={null}>No folder · library root</option>{#each folders as f}<option
+            value={f.id}
+          >
             {f.name}
           </option>{/each}
       </select>
