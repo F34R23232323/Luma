@@ -1,6 +1,14 @@
 # Verification record
 
+## Independent editor size and intensity — 2026-11-27 (Windows)
+
+All 20 isolated Chrome UI tests passed. Pixel checks establish that 25% intensity blends the same fixed-size effect with the original, while changing size changes the blur radius/block grid. They also cover preview/export agreement, premultiplied alpha on transparent images, ellipse boundaries, fully opaque solid covers, a near-16 MP image at the maximum 800 px size, undo/redo, uploads, and round trips of both historical project modes. New-mode rendering uses a fresh working canvas to prevent reused-canvas filter/clip differences between slider updates and exports.
+
+`npm run check` passed with zero errors/warnings and `npm run build` passed with the existing large-client-chunk advisory. A focused synthetic capture refreshed the desktop and mobile editor previews; both were visually inspected. The usual local fixture port was unavailable on this Windows host, so the fixture ran on 28081 with a separately managed Vite server. API responses were mocked; live deployment, other browsers and backend integrations were not tested for this frontend-only change.
+
 ## Image editor intensity — 2026-11-27 (Windows)
+
+This earlier size-multiplier behavior is superseded by the independent controls above; its rendering remains supported for existing projects.
 
 The isolated Chrome UI suite passed all 12 tests after the intensity change, including a new pixel-detail regression for soft blur, pixelation and motion blur. A separate additional test passed on a 4096 × 3906 synthetic image (just under 16 MP), exercising all three effects at maximum size/intensity and verifying that ellipse corners remain untouched.
 

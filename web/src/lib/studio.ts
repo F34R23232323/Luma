@@ -11,8 +11,8 @@ export type Region = {
   height: number;
   size: number;
   intensity: number;
-  // Absent in older projects, where intensity controlled opacity.
-  intensityMode?: 'strength';
+  // Preserve both historical renderers; new regions separate size from amount.
+  intensityMode?: 'strength' | 'blend';
   color: string;
 };
 export type Project = {
@@ -189,6 +189,12 @@ export async function decode(source: Blob): Promise<HTMLImageElement> {
 }
 
 export function drawStudio(canvas: HTMLCanvasElement, image: HTMLImageElement, regions: Region[]) {
+  // A reused display canvas can change its filter/clip rasterization after
+  // readback in Chromium. Render new-mode projects on a fresh surface so the
+  // same pixels are produced by slider updates, downloads and uploads.
+  const target = canvas;
+  if (regions.some((region) => region.intensityMode === 'blend'))
+    canvas = document.createElement('canvas');
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
   // Pixelation reads source pixels; use the same rasterization path in previews
@@ -201,13 +207,15 @@ export function drawStudio(canvas: HTMLCanvasElement, image: HTMLImageElement, r
     const w = Math.min(canvas.width - x, Math.ceil(r.width)),
       h = Math.min(canvas.height - y, Math.ceil(r.height));
     if (w < 1 || h < 1) continue;
+    const blend = r.intensityMode === 'blend';
+    const original = blend && r.kind !== 'solid' ? ctx.getImageData(x, y, w, h) : null;
     ctx.save();
     ctx.beginPath();
     if (r.shape === 'ellipse') ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
     else ctx.rect(x, y, w, h);
     ctx.clip();
-    const strength = r.intensityMode === 'strength';
-    const size = strength ? effectSize(r.size, r.intensity) : r.size;
+    const strength = r.intensityMode === 'strength' || blend;
+    const size = r.intensityMode === 'strength' ? effectSize(r.size, r.intensity) : r.size;
     ctx.globalAlpha = r.kind === 'solid' || strength ? 1 : r.intensity / 100;
     if (r.kind === 'solid') {
       ctx.fillStyle = r.color;
@@ -252,6 +260,31 @@ export function drawStudio(canvas: HTMLCanvasElement, image: HTMLImageElement, r
       patch.width = 0;
     }
     ctx.restore();
+    if (original && r.intensity < 100) {
+      // Mix premultiplied pixels, not radii. This preserves the effect footprint
+      // and transparent edges, and works identically for previews and exports.
+      const result = ctx.getImageData(x, y, w, h);
+      const amount = r.intensity / 100;
+      for (let i = 0; i < result.data.length; i += 4) {
+        const before = original.data[i + 3] * (1 - amount);
+        const after = result.data[i + 3] * amount;
+        const alpha = before + after;
+        for (let channel = 0; channel < 3; channel++)
+          result.data[i + channel] = alpha
+            ? Math.round(
+                (original.data[i + channel] * before + result.data[i + channel] * after) / alpha
+              )
+            : 0;
+        result.data[i + 3] = Math.round(alpha);
+      }
+      ctx.putImageData(result, x, y);
+    }
+  }
+  if (canvas !== target) {
+    target.width = canvas.width;
+    target.height = canvas.height;
+    target.getContext('2d', { willReadFrequently: true })!.drawImage(canvas, 0, 0);
+    canvas.width = 0;
   }
 }
 
@@ -349,7 +382,9 @@ export async function importProject(file: File): Promise<Project> {
       !r ||
       !['blur', 'pixelate', 'motion', 'solid'].includes(r.kind) ||
       !['rectangle', 'ellipse'].includes(r.shape) ||
-      (r.intensityMode !== undefined && r.intensityMode !== 'strength') ||
+      (r.intensityMode !== undefined &&
+        r.intensityMode !== 'strength' &&
+        r.intensityMode !== 'blend') ||
       typeof r.id !== 'string' ||
       !/^#[0-9a-f]{6}$/i.test(r.color) ||
       !['x', 'y', 'width', 'height', 'size', 'intensity'].every((k) => Number.isFinite(r[k])) ||
@@ -360,7 +395,7 @@ export async function importProject(file: File): Promise<Project> {
       r.x + r.width > 8192 ||
       r.y + r.height > 8192 ||
       r.size < 1 ||
-      r.size > 100 ||
+      r.size > (r.intensityMode === 'blend' ? 800 : 100) ||
       r.intensity < 1 ||
       r.intensity > 100
     )

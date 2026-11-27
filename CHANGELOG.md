@@ -6,9 +6,9 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Fixed
 
+- Separated editor effect size from intensity: size controls the blur radius or block grid; intensity blends the fixed effect with the original. Sizes extend to 800 px, with averaged pixel blocks and consistent previews/exports. Existing projects preserve earlier rendering until their effect controls are edited.
 - Reworked the upload dialog with clear expandable settings, a labelled URL import form, mobile-friendly controls and persistent footer actions.
 - Dashboard uploads start with no destination folder, ignoring previously saved folder/path defaults. Uploads opened inside a library folder still select that folder.
-- Image editor intensity now increases blur, pixelation and motion strength instead of fading the effect over the original. Maximum intensity applies up to eight times the selected size, with averaged pixel blocks, smoother motion and consistent previews/exports. Existing saved regions retain their appearance until an effect control is changed.
 - Formatted the image URL and GIF regression code so API/worker Docker builds pass the Rust formatting gate.
 
 ### Added

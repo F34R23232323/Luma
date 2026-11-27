@@ -218,7 +218,7 @@ async function studioImage(page: Page, stripeWidth = 4, width = 320, height = 20
   await expect(page.getByLabel('Image editing canvas', { exact: true })).toBeVisible();
 }
 
-test('image studio intensity removes detail in every effect and exports the same pixels', async ({
+test('image studio intensity blends a fixed size independently and exports the same pixels', async ({
   page
 }) => {
   const errors = await mockApp(page);
@@ -239,6 +239,7 @@ test('image studio intensity removes detail in every effect and exports the same
   // expected after a wide blur and is not surviving stripe detail.
   const contrast = (data: number[]) =>
     Math.max(...[80, 112, 144, 176, 208].map((x) => Math.abs(data[x * 4] - data[(x + 32) * 4])));
+  const original = await pixels();
   await page.getByRole('button', { name: 'Apply to whole image', exact: true }).click();
   for (const effect of ['Soft blur', 'Pixelate', 'Motion blur']) {
     await page.getByRole('button', { name: effect, exact: true }).click();
@@ -247,6 +248,11 @@ test('image studio intensity removes detail in every effect and exports the same
     const low = await pixels();
     await intensity.fill('100');
     const high = await pixels();
+    // Amount must mix the same fixed-size effect, not change its radius/grid.
+    expectSamePixels(
+      low,
+      original.map((value, i) => Math.round(value * 0.75 + high[i] * 0.25))
+    );
     expect(contrast(high), effect).toBeLessThan(contrast(low) / 3);
     expect(high.filter((_, i) => i % 4 === 3).every((alpha) => alpha === 255)).toBe(true);
     if (effect === 'Soft blur') {
@@ -277,6 +283,11 @@ test('image studio intensity removes detail in every effect and exports the same
     await page.getByRole('button', { name: 'Redo', exact: true }).click();
     expectSamePixels(await pixels(), high);
     await page.getByRole('button', { name: 'Select region 1', exact: true }).click();
+    const size = page.getByRole('slider', { name: /Blur size|Block size/ });
+    await size.fill('40');
+    expect(await pixels()).not.toEqual(high);
+    await size.fill('160');
+    await page.getByRole('button', { name: 'Select region 1', exact: true }).click();
   }
   expect(errors).toEqual([]);
 });
@@ -298,7 +309,7 @@ test('maximum intensity handles a near-limit image and respects ellipse boundari
     });
   const original = await sample();
   await page.getByLabel('Region shape', { exact: true }).selectOption('ellipse');
-  await page.getByRole('slider', { name: /Blur size/ }).fill('100');
+  await page.getByRole('slider', { name: /Blur size/ }).fill('800');
   await page.getByRole('button', { name: 'Apply to whole image', exact: true }).click();
   for (const effect of ['Soft blur', 'Pixelate', 'Motion blur']) {
     await page.getByRole('button', { name: effect, exact: true }).click();
@@ -491,7 +502,7 @@ test('image studio project backup round trips and invalid imports preserve the c
   const project = JSON.parse(backup.toString());
   expect(project.source).toMatch(/^data:image\/png;base64,/);
   expect(project.regions[0].kind).toBe('pixelate');
-  expect(project.regions[0].intensityMode).toBe('strength');
+  expect(project.regions[0].intensityMode).toBe('blend');
   const canvas = page.getByLabel('Image editing canvas', { exact: true });
   const edited = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
   await page.getByRole('button', { name: 'Save project', exact: true }).click();
@@ -510,21 +521,29 @@ test('image studio project backup round trips and invalid imports preserve the c
   });
   await expect(page.getByRole('alert')).toContainText('not a supported Luma project');
   await expect(page.getByRole('button', { name: 'Select region 1', exact: true })).toBeVisible();
-  // Backups from before strength-based intensity remain readable and retain
-  // their old appearance until the user explicitly changes an effect control.
-  delete project.regions[0].intensityMode;
+  // Both historical renderers survive import and geometry-only edits.
   page.on('dialog', (dialog) => dialog.accept());
-  await page.getByLabel('Open project file', { exact: true }).setInputFiles({
-    name: 'legacy.luma.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(project))
-  });
-  await page.getByRole('button', { name: 'Select region 1', exact: true }).click();
-  await expect(page.getByText(/This saved region uses the older effect/)).toBeVisible();
-  const legacy = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
-  await page.getByRole('slider', { name: /Intensity/ }).fill('99');
-  await expect(page.getByText(/This saved region uses the older effect/)).toHaveCount(0);
-  expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).not.toBe(legacy);
+  for (const mode of [undefined, 'strength']) {
+    project.regions[0].intensityMode = mode;
+    project.regions[0].size = 20;
+    await page.getByLabel('Open project file', { exact: true }).setInputFiles({
+      name: 'legacy.luma.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(project))
+    });
+    await page.getByRole('button', { name: 'Select region 1', exact: true }).click();
+    await expect(page.getByText(/This saved region uses the older effect/)).toBeVisible();
+    const legacy = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+    await page.getByLabel('Width', { exact: true }).fill('319');
+    await page.getByLabel('Width', { exact: true }).press('Tab');
+    await expect(page.getByText(/This saved region uses the older effect/)).toBeVisible();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).toBe(legacy);
+    await page.getByRole('button', { name: 'Select region 1', exact: true }).click();
+    await page.getByRole('slider', { name: /Intensity/ }).fill('99');
+    await expect(page.getByText(/This saved region uses the older effect/)).toHaveCount(0);
+    expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).not.toBe(legacy);
+  }
   expect(errors).toEqual([]);
 });
 
@@ -921,5 +940,82 @@ test('ShareX custom expiry saves days and hours, survives reopening, and can be 
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(saved.at(-1)?.expires_hours).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('effect intensity preserves transparent edges, ellipse bounds and opaque covers', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  const result = await page.evaluate(async () => {
+    const modulePath = '/src/lib/studio.ts';
+    const { drawStudio } = await import(modulePath);
+    const source = document.createElement('canvas');
+    source.width = source.height = 64;
+    const sc = source.getContext('2d')!;
+    sc.fillStyle = 'rgba(240, 30, 70, 0.4)';
+    sc.fillRect(0, 0, 32, 64);
+    sc.fillStyle = '#3188ee';
+    sc.fillRect(32, 0, 32, 64);
+    const image = new Image();
+    image.src = source.toDataURL();
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    const region = {
+      id: 'one',
+      kind: 'blur',
+      shape: 'ellipse',
+      x: 0,
+      y: 0,
+      width: 64,
+      height: 64,
+      size: 12,
+      intensity: 100,
+      intensityMode: 'blend',
+      color: '#000000'
+    };
+    const render = (regions: unknown[]) => {
+      drawStudio(canvas, image, regions);
+      return canvas.getContext('2d')!.getImageData(0, 0, 64, 64).data;
+    };
+    const before = render([]);
+    let maxDifference = 0;
+    let worst = {};
+    let cornersUnchanged = true;
+    for (const kind of ['blur', 'motion', 'pixelate']) {
+      const full = render([{ ...region, kind }]);
+      const half = render([{ ...region, kind, intensity: 50 }]);
+      cornersUnchanged &&= half.slice(0, 4).every((v, i) => v === before[i]);
+      for (let i = 0; i < half.length; i += 4) {
+        const difference = Math.abs(half[i + 3] - (before[i + 3] + full[i + 3]) / 2);
+        if (difference > maxDifference)
+          worst = {
+            kind,
+            i,
+            before: Array.from(before.slice(i, i + 4)),
+            full: Array.from(full.slice(i, i + 4)),
+            half: Array.from(half.slice(i, i + 4))
+          };
+        maxDifference = Math.max(maxDifference, difference);
+        for (let c = 0; c < 3; c++) {
+          const expected = (before[i + c] * before[i + 3] + full[i + c] * full[i + 3]) / 510;
+          maxDifference = Math.max(
+            maxDifference,
+            Math.abs((half[i + c] * half[i + 3]) / 255 - expected)
+          );
+        }
+      }
+    }
+    const solid = render([{ ...region, kind: 'solid', intensity: 1 }]);
+    return {
+      maxDifference,
+      worst,
+      cornersUnchanged,
+      cover: Array.from(solid.slice((32 * 64 + 32) * 4, (32 * 64 + 32) * 4 + 4))
+    };
+  });
+  expect(result.maxDifference, JSON.stringify(result)).toBeLessThanOrEqual(2);
+  expect(result.cornersUnchanged).toBe(true);
+  expect(result.cover).toEqual([0, 0, 0, 255]);
   expect(errors).toEqual([]);
 });

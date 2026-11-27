@@ -44,7 +44,7 @@
   let cursor = $state(0);
   let kind = $state<Region['kind']>('blur');
   let shape = $state<Region['shape']>('rectangle');
-  let size = $state(20);
+  let size = $state(160);
   let intensity = $state(100);
   let color = $state('#000000');
   let mode = $state<'draw' | 'select'>('draw');
@@ -323,7 +323,7 @@
         height: 0,
         size,
         intensity,
-        intensityMode: 'strength',
+        intensityMode: 'blend',
         color
       };
     }
@@ -364,7 +364,7 @@
     if (!selectedRegion || busy) return;
     const r = { ...selectedRegion, ...patch };
     if (patch.intensity !== undefined || patch.size !== undefined || patch.kind !== undefined)
-      r.intensityMode = 'strength';
+      r.intensityMode = 'blend';
     if (
       !['x', 'y', 'width', 'height', 'size', 'intensity'].every((k) =>
         Number.isFinite(r[k as keyof Region])
@@ -375,7 +375,7 @@
     r.y = Math.round(Math.max(0, Math.min(canvas.height - 1, r.y)));
     r.width = Math.round(Math.max(1, Math.min(canvas.width - r.x, r.width)));
     r.height = Math.round(Math.max(1, Math.min(canvas.height - r.y, r.height)));
-    r.size = Math.max(1, Math.min(100, r.size));
+    r.size = Math.max(1, Math.min(r.intensityMode === 'blend' ? 800 : 100, r.size));
     r.intensity = Math.max(1, Math.min(100, r.intensity));
     commit(regions.map((old) => (old.id === r.id ? r : old)));
   }
@@ -689,10 +689,11 @@
           </select>
         </label>
         {#if kind !== 'solid'}<label>
-            {kind === 'pixelate' ? 'Block size' : 'Blur size'} <span>{size} px</span><input
+            {kind === 'pixelate' ? 'Block size' : 'Blur size'}
+            <span>{size} px</span><input
               type="range"
               min="1"
-              max="100"
+              max="800"
               bind:value={size}
               onchange={() => update({ size })}
             />
@@ -706,9 +707,9 @@
             />
           </label>
           <p class="control-hint">
-            {selectedRegion && !selectedRegion.intensityMode
-              ? 'This saved region uses the older effect. Adjust intensity or size to apply stronger effects.'
-              : 'Intensity scales the effect size up to 8× to remove more detail. 100% applies the strongest effect.'}
+            {selectedRegion && selectedRegion.intensityMode !== 'blend'
+              ? 'This saved region uses the older effect. Adjust intensity or size to use independent controls.'
+              : 'Size sets the spread in pixels. Intensity blends that effect with the original; 100% applies it fully.'}
           </p>{:else}<label>
             Cover color<input type="color" bind:value={color} onchange={() => update({ color })} />
           </label>{/if}
@@ -774,7 +775,7 @@
                 height: image!.naturalHeight,
                 size,
                 intensity,
-                intensityMode: 'strength',
+                intensityMode: 'blend',
                 color
               };
               commit([...regions, r]);
