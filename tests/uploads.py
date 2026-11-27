@@ -98,4 +98,64 @@ class Uploads(unittest.TestCase):
         child=self.call('/api/v1/folders','POST',{'name':'Child','parent_id':root,'defaults':{'tags':['child'],'format':'webp'}})['id']
         result,_=self.finish(self.image(),{'folder':root,'relative_path':'Child'});image=self.call('/api/v1/images/'+result['id']);self.assertEqual(image['folder_id'],child);self.assertEqual(image['tags'],['child']);self.assertEqual(image['extension'],'webp')
 
+
+    def test_11_sharex_expiry_isolated_from_web_existing_duplicates_and_other_profiles(self):
+        from datetime import datetime, timezone
+        import subprocess, time
+        from integration import ROOT
+        folder = self.call('/api/v1/folders', 'POST', {
+            'name': 'Mixed uploads', 'defaults': {'expires_hours': None, 'duplicates': 'skip'}
+        })['id']
+        data = self.image()
+        original, _ = self.finish(data, {'folder': folder})
+        payload = {'name': 'Expiring screenshots', 'folder_id': folder, 'visibility': 'unlisted',
+                   'tags': [], 'date_routing': 'none', 'expires_hours': 168,
+                   'options': {'upload': {'duplicates': 'skip'}}}
+        profile = self.call('/api/v1/profiles', 'POST', payload)
+        status, capture, _ = Client().upload(data=data, token=profile['token'])
+        self.assertEqual(status, 200, capture)
+        self.assertNotEqual(capture['id'], original['id'])
+        screenshot = self.call('/api/v1/images/' + capture['id'])
+        self.assertEqual(screenshot['source'], 'ShareX')
+        remaining = (datetime.fromisoformat(screenshot['expires_at'].replace('Z', '+00:00')) - datetime.now(timezone.utc)).total_seconds()
+        self.assertTrue(167 * 3600 < remaining <= 168 * 3600)
+        self.assertIsNone(self.call('/api/v1/images/' + original['id'])['expires_at'])
+        # Saving/clearing the profile is future-only; it must not change the old capture.
+        self.call('/api/v1/profiles/' + profile['id'], 'PATCH', {**payload, 'expires_hours': None})
+        self.assertEqual(self.call('/api/v1/images/' + capture['id'])['expires_at'], screenshot['expires_at'])
+        other = self.call('/api/v1/profiles', 'POST', {**payload, 'name': 'Keep captures', 'expires_hours': None,
+            'options': {'upload': {'duplicates': 'keep', 'use_folder_defaults': False}}})
+        status, kept, _ = Client().upload(data=data, token=other['token'])
+        self.assertEqual(status, 200, kept)
+        self.assertIsNone(self.call('/api/v1/images/' + kept['id'])['expires_at'])
+        web, _ = self.finish(data, {'folder': folder, 'use_folder_defaults': False})
+        self.assertIsNone(self.call('/api/v1/images/' + web['id'])['expires_at'])
+        self.assertEqual(self.call('/api/v1/images/' + web['id'])['source'], 'Web')
+        # Age exactly this test-owned image; the worker must move only it to trash.
+        image_id = capture['id']
+        self.assertTrue(image_id.isalnum())
+        def sql(query):
+            return subprocess.run(['docker', 'compose', '-p', 'luma-test', '-f', 'compose.yaml', '-f', 'compose.test.yaml',
+                'exec', '-T', 'postgres', 'psql', '-U', 'luma', '-d', 'luma', '-At', '-c', query],
+                cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        sql(f"UPDATE images SET expires_at=now()-interval '1 hour' WHERE id='{image_id}' AND owner_id='{self.user_id}'")
+        self.assertEqual(self.client.request('/i/' + image_id + '.png', raw=True)[0], 404)
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            if self.call('/api/v1/images/' + image_id)['deleted_at'] is not None: break
+            time.sleep(.5)
+        self.assertIsNotNone(self.call('/api/v1/images/' + image_id)['deleted_at'])
+        for survivor in [original, kept, web]:
+            self.assertIsNone(self.call('/api/v1/images/' + survivor['id'])['deleted_at'])
+        # Advance only the expired test image past every allowed cleanup grace period.
+        sql(f"UPDATE images SET expires_at=now()-interval '366 days' WHERE id='{image_id}' AND owner_id='{self.user_id}'")
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            if sql(f"SELECT count(*) FROM images WHERE id='{image_id}'") == '0': break
+            time.sleep(.5)
+        self.assertEqual(sql(f"SELECT count(*) FROM images WHERE id='{image_id}'"), '0', 'Worker did not purge the expired test image')
+        for survivor in [original, kept, web]:
+            self.assertIsNone(self.call('/api/v1/images/' + survivor['id'])['expires_at'])
+            self.assertEqual(self.client.request('/i/' + survivor['id'] + '.png', raw=True)[0], 200)
+
 if __name__=='__main__':unittest.main(verbosity=2)

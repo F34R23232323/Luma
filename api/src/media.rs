@@ -377,7 +377,9 @@ pub async fn ingest_with_access(
     options.validate(app, owner).await?;
     let folder =
         crate::uploads::route_path(app, owner, options.folder, &options.relative_path).await?;
-    let options = crate::spaces::folder_defaults(app, owner, folder, options).await?;
+    let requested_expiry = options.expires_hours;
+    let mut options = crate::spaces::folder_defaults(app, owner, folder, options).await?;
+    crate::sharex::apply_profile_expiry(&mut options, source, profile, requested_expiry);
     let id = token()[..24].to_owned();
     let output = crate::uploads::TempFile::new(app);
     let mut meta = processing::process(app, input, &output.0, &options.transform(), true)

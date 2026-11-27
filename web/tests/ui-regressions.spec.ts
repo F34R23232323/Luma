@@ -850,3 +850,76 @@ for (const width of [1440, 390]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('ShareX custom expiry saves days and hours, survives reopening, and can be disabled', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  const saved: Record<string, unknown>[] = [];
+  await page.route('**/api/v1/profiles/profile', async (route) => {
+    saved.push(route.request().postDataJSON());
+    await route.fulfill({ json: { success: true } });
+  });
+  await navigate(page, 'ShareX integration');
+  await page.getByRole('button', { name: 'Configure', exact: true }).click();
+  await page.getByRole('combobox', { name: 'ShareX auto-delete' }).click();
+  await page.getByRole('option', { name: 'After a custom duration', exact: true }).click();
+  await page.getByRole('spinbutton', { name: 'Delete after', exact: true }).fill('7');
+  await page.screenshot({ path: 'test-results/sharex-expiry-desktop.png' });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page
+    .getByRole('spinbutton', { name: 'Delete after', exact: true })
+    .scrollIntoViewIfNeeded();
+  expect(await page.getByRole('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true
+  );
+  await expect(page.getByRole('button', { name: 'Save profile', exact: true })).toBeInViewport();
+  await page.screenshot({ path: 'test-results/sharex-expiry-mobile.png' });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.route('**/api/v1/profiles', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'profile',
+          name: 'Desktop captures',
+          folder_id: null,
+          collection_id: null,
+          visibility: 'unlisted',
+          tags: [],
+          date_routing: 'none',
+          expires_hours: null,
+          max_size: 20971520,
+          revoked_at: null,
+          last_used_at: null,
+          upload_count: 3,
+          options: {},
+          ...saved.at(-1)
+        }
+      ]
+    })
+  );
+  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(saved.at(-1)?.expires_hours).toBe(168);
+  await page.getByRole('button', { name: 'Configure', exact: true }).click();
+  await expect(page.getByRole('spinbutton', { name: 'Delete after', exact: true })).toHaveValue(
+    '7'
+  );
+  await page.getByRole('combobox', { name: 'Duration unit' }).click();
+  await page.getByRole('option', { name: 'Hours', exact: true }).click();
+  await page.getByRole('spinbutton', { name: 'Delete after', exact: true }).fill('13');
+  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(saved.at(-1)?.expires_hours).toBe(13);
+  await page.getByRole('button', { name: 'Configure', exact: true }).click();
+  await expect(page.getByRole('spinbutton', { name: 'Delete after', exact: true })).toHaveValue(
+    '13'
+  );
+  await expect(page.getByRole('combobox', { name: 'Duration unit' })).toHaveText('Hours');
+  await page.getByRole('combobox', { name: 'ShareX auto-delete' }).click();
+  await page.getByRole('option', { name: 'Off', exact: true }).click();
+  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(saved.at(-1)?.expires_hours).toBeNull();
+  expect(errors).toEqual([]);
+});

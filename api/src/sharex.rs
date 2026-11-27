@@ -100,6 +100,23 @@ fn date_path(raw: &str) -> String {
     }
     path
 }
+/// Only the authenticated profile-upload path may override inherited expiry.
+/// A skipped duplicate would return an unrelated entry with a different lifetime.
+pub fn apply_profile_expiry(
+    options: &mut Options,
+    source: &str,
+    profile: Option<Uuid>,
+    hours: Option<i32>,
+) {
+    if source == "ShareX" && profile.is_some() {
+        if let Some(hours) = hours {
+            options.expires_hours = Some(hours);
+            if options.duplicates == "skip" {
+                options.duplicates = "keep".into();
+            }
+        }
+    }
+}
 // Bounded wildcard matching; patterns contain only literal characters, * and ?.
 fn matches(pattern: &str, value: &str) -> bool {
     let pattern: Vec<char> = pattern.to_lowercase().chars().collect();
@@ -167,6 +184,35 @@ pub async fn route(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn expiry_is_scoped_to_authenticated_profile_uploads() {
+        let profile = Some(Uuid::new_v4());
+        for (source, profile, hours, expected) in [
+            ("ShareX", profile, Some(168), Some(168)),
+            ("ShareX", None, Some(168), Some(24)),
+            ("Web", profile, Some(168), Some(24)),
+            ("API", None, Some(168), Some(24)),
+            ("ShareX", profile, None, Some(24)),
+        ] {
+            let mut options = Options::default();
+            options.expires_hours = Some(24);
+            options.duplicates = "skip".into();
+            apply_profile_expiry(&mut options, source, profile, hours);
+            assert_eq!(options.expires_hours, expected);
+            assert_eq!(
+                options.duplicates,
+                if expected == Some(168) {
+                    "keep"
+                } else {
+                    "skip"
+                }
+            );
+        }
+        let mut options = Options::default();
+        options.duplicates = "reject".into();
+        apply_profile_expiry(&mut options, "ShareX", profile, Some(168));
+        assert_eq!(options.duplicates, "reject");
+    }
     #[test]
     fn wildcard_routing() {
         assert!(matches("Screenshot-*.png", "screenshot-2026.png"));

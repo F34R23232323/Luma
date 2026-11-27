@@ -13,6 +13,7 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Added
 
+- Custom ShareX profile auto-delete durations in hours or days, scoped to future profile-token uploads. Expiry overrides folder expiry defaults and keeps duplicate captures separate so existing images retain their original lifetime.
 - Clipboard buttons in the upload dialog and image editor, keyboard paste into an open upload queue, and browser-permission fallback guidance. Text fields retain normal paste behavior.
 - Public-source project documentation, MIT license, contributor guide and pull request template.
 - `AGENTS.md` with architecture, commands, data boundaries, maintenance guidance, and a commit/push workflow that keeps completed updates visible on GitHub.

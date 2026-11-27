@@ -26,6 +26,16 @@ The dashboard upload dialog starts at **No folder · library root**. It ignores 
 
 ## ShareX rules
 
+### Screenshot auto-delete
+
+Open **ShareX integration → Configure → ShareX auto-delete → After a custom duration**. Choose a whole number of hours (1–8760) or days (1–365), for example **7 days**, then save the profile. Existing SXCU uploaders use the new setting without re-exporting. The API continues to use the existing profile `expires_hours` field (168 for seven days, `null` for off); there are no new routes, fields or migrations.
+
+The duration is assigned only to **new uploads authenticated with that profile token**, measured from ingestion. It does not update existing images, dashboard upload defaults, other profiles, folders or folder retention. Tokens also work with scripts: Luma identifies the authenticated profile, not the executable or whether the pixels are a screenshot. Use a dedicated token/profile for screenshots and do not reuse it for images you intend to keep.
+
+An explicit profile duration takes priority over inherited folder **expiry defaults**. With auto-delete off, ordinary folder defaults still apply. Folder **retention** is a separate existing policy and may remove images earlier. Expiring profile uploads using duplicate mode `skip` create a separate logical entry so the new entry gets its own deadline; the existing image is never given or assigned a new expiration. Duplicate mode `reject` still rejects. Shared storage objects remain protected by the existing reference-aware garbage collector.
+
+At expiry, original/thumbnail/transformed links stop serving the image. On its next maintenance pass, the worker moves expired profile-authenticated ShareX entries to Trash, checking their stored source, profile ID and image-specific deadline. It permanently removes the record after the instance's trash-retention grace period, then unreferenced bytes are collected. Turning off or changing a profile duration only affects future uploads.
+
 Profiles support `options.upload` (processing/filename/duplicate defaults), `options.rules`, `options.metadata` and `options.url_kind` (`direct` or `viewer`). The first matching rule wins. Rules match detected MIME, original filename, or an explicitly supplied metadata key; `*` and `?` are bounded case-insensitive wildcards. Optional routing subpaths support `{year}`, `{month}`, `{month_name}` and `{day}`. Date folders apply after the rule destination.
 
 Generated SXCU `Arguments.metadata` contains the configured JSON fields. ShareX supplies no implicit application/project context. Re-export after changing fields sent by the uploader; destination and processing rules change on the server without reinstalling the uploader. By default `url` remains direct image bytes; viewer preference changes it explicitly, while `direct_url` remains available.
@@ -34,4 +44,4 @@ Generated SXCU `Arguments.metadata` contains the configured JSON fields. ShareX 
 
 Delivered files have metadata removed, and EXIF orientation is baked into pixels. `retain_metadata: true` retains selected camera fields (including GPS when present) only in the owner's database metadata; public image information excludes them. Default is false.
 
-`use_folder_defaults` defaults to true. Ancestor folder defaults apply from the root down; the closest folder's configured fields win over the incoming upload options. Turn this option off to use only the upload/profile options. Folder defaults can set visibility, tags, output format, quality, filename pattern, expiration, duplicates, retained metadata and collection. Folder retention is an independent server rule and cannot be bypassed with this switch.
+`use_folder_defaults` defaults to true. Ancestor folder defaults apply from the root down; the closest folder's configured fields win over the incoming upload options, except an explicit ShareX profile expiration (and its separate-entry duplicate handling) takes priority. Turn this option off to use only the upload/profile options. Folder defaults can set visibility, tags, output format, quality, filename pattern, expiration, duplicates, retained metadata and collection. Folder retention is an independent server rule and cannot be bypassed with this switch.

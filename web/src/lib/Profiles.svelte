@@ -37,6 +37,8 @@
   let routing = $state('none');
   let tags = $state('');
   let expiry = $state('');
+  let expiryAmount = $state<number | undefined>(7);
+  let expiryUnit = $state('days');
   let retainMetadata = $state(false);
   let useFolderDefaults = $state(true);
   let outputFormat = $state('original');
@@ -72,7 +74,10 @@
     visibility = p?.visibility || 'unlisted';
     routing = p?.date_routing || 'none';
     tags = p?.tags.join(', ') || '';
-    expiry = p?.expires_hours?.toString() || '';
+    const hours = p?.expires_hours;
+    expiry = hours ? 'custom' : '';
+    expiryUnit = hours && hours % 24 !== 0 ? 'hours' : 'days';
+    expiryAmount = hours ? hours / (expiryUnit === 'days' ? 24 : 1) : 7;
     const extra = p?.options;
     retainMetadata = extra?.upload?.retain_metadata || false;
     useFolderDefaults = extra?.upload?.use_folder_defaults ?? true;
@@ -92,6 +97,12 @@
     busy = true;
     error = '';
     try {
+      const expiryHours = expiry ? Number(expiryAmount) * (expiryUnit === 'days' ? 24 : 1) : null;
+      if (
+        expiryHours !== null &&
+        (!Number.isInteger(expiryHours) || expiryHours < 1 || expiryHours > 8760)
+      )
+        throw new Error('Choose a whole number of hours or days, from 1 hour to 365 days.');
       const result = await api<{ sxcu?: Record<string, unknown> }>(
         `/profiles${editing ? '/' + editing.id : ''}`,
         editing ? 'PATCH' : 'POST',
@@ -105,7 +116,7 @@
             .split(',')
             .map((v) => v.trim())
             .filter(Boolean),
-          expires_hours: expiry ? Number(expiry) : null,
+          expires_hours: expiryHours,
           max_size: Math.round(maxSize * 1024 ** 2),
           options: {
             upload: {
@@ -492,15 +503,41 @@
                 </option><option value="public">Public</option>
               </select>
             </label><label>
-              Auto-expiration<select use:customSelect={expiry} bind:value={expiry}>
-                <option value="">Never</option><option value="24">24 hours</option><option
-                  value="168"
-                >
-                  7 days
-                </option><option value="720">30 days</option>
+              ShareX auto-delete<select use:customSelect={expiry} bind:value={expiry}>
+                <option value="">Off</option><option value="custom">After a custom duration</option>
               </select>
             </label>
           </div>
+          {#if expiry}
+            <div class="form-grid">
+              <label>
+                Delete after<input
+                  type="number"
+                  min="1"
+                  max={expiryUnit === 'days' ? 365 : 8760}
+                  step="1"
+                  required
+                  bind:value={expiryAmount}
+                />
+              </label>
+              <label>
+                Duration unit<select use:customSelect={expiryUnit} bind:value={expiryUnit}>
+                  <option value="days">Days</option><option value="hours">Hours</option>
+                </select>
+              </label>
+            </div>
+          {/if}
+          <p class="form-hint expiry-note">
+            Applies only to new uploads using this profile’s token. Dashboard uploads and existing
+            images are unchanged. Use a dedicated screenshot profile. Expired images move to Trash;
+            permanent cleanup follows the instance’s retention policy. Folder defaults can apply
+            when off; folder retention still applies.
+          </p>
+          {#if expiry}<p class="form-hint expiry-note">
+              This duration takes priority over folder expiry defaults. Identical uploads get a
+              separate expiring entry when “Use existing image” is selected, preserving the original
+              image.
+            </p>{/if}
           <div class="form-grid">
             <label>
               Default tags<input bind:value={tags} placeholder="screenshots, work" />

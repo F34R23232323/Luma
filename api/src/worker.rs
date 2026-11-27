@@ -47,6 +47,11 @@ pub async fn run(app: App) -> Result<()> {
                 .execute(&app.db)
                 .await?;
             sqlx::query("WITH RECURSIVE retention AS (SELECT id,owner_id,retention_days AS days FROM folders WHERE retention_days IS NOT NULL UNION ALL SELECT f.id,f.owner_id,r.days FROM folders f JOIN retention r ON f.parent_id=r.id AND f.owner_id=r.owner_id) UPDATE images i SET deleted_at=now(),updated_at=now() FROM retention r WHERE i.folder_id=r.id AND i.owner_id=r.owner_id AND i.deleted_at IS NULL AND i.created_at<now()-r.days*interval '1 day'").execute(&app.db).await?;
+            // Only authenticated profile uploads with their own elapsed deadline enter trash.
+            // Do not infer eligibility from the folder, filename, hash or current profile settings.
+            sqlx::query("UPDATE images SET deleted_at=expires_at,updated_at=now() WHERE source='ShareX' AND upload_profile_id IS NOT NULL AND deleted_at IS NULL AND expires_at<=now()")
+                .execute(&app.db)
+                .await?;
             let policy = crate::identity::Policy::load(&app).await?;
             sqlx::query("DELETE FROM worker_heartbeats WHERE seen_at<now()-interval '24 hours'")
                 .execute(&app.db)

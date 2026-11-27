@@ -139,3 +139,11 @@ Three focused Chrome fixture tests passed: dashboard destination selection, repe
 ## Upload form layout — 2026-11-27 (Windows)
 
 Five focused Chrome fixture checks passed for destination selection, clipboard behavior and URL-import layout at 1440px and 390px. After refining mobile spacing, both layout checks passed again. The URL field/button fit, the dialog has no horizontal overflow and footer actions remain within the viewport. `npm run check` passed with zero errors/warnings. Desktop and mobile upload previews were refreshed and visually inspected using synthetic data; remote fetching and live deployment are not verified.
+
+## Upload and ShareX expiry update — 2026-11-27 (Windows)
+
+The complete isolated Chrome UI suite passed all 19 tests. Custom ShareX durations serialize seven days as 168 hours and thirteen hours as 13, retain those values when reopened, and clear to null when disabled. A focused rerun also passed with the custom duration controls and visible footer at 390px. `npm run check` passed with zero errors/warnings, `npm run build` passed with the existing large-client-chunk advisory, and `cargo fmt --manifest-path api/Cargo.toml --check` passed. Lockfiles were unchanged.
+
+Added a Rust test for authenticated-profile-only expiry and duplicate handling, plus an isolated API/worker regression that expires exactly one test-owned ShareX image and checks that it alone enters Trash and that an existing duplicate, a dashboard upload and another profile's image still have no expiry and remain readable after cleanup. These backend tests were **not run**: `cargo test --locked` cannot compile without the MSVC `link.exe` linker; Docker's Linux engine is unavailable. The API-spec check and Python syntax check were also blocked because no Python interpreter is installed. The API request fields/routes are unchanged.
+
+Updated editor, upload and ShareX screenshots use synthetic fixtures and were visually inspected. The broader documentation capture reached the relevant workspace/editor/ShareX screens, then timed out on the unrelated public viewer with the minimal UI preview server; it is not recorded as a full tour pass. No live ShareX client, storage cleanup or deployment is newly verified.
