@@ -818,3 +818,35 @@ test('clipboard button opens images in the editor without uploading them', async
   expect(uploads).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+for (const width of [1440, 390]) {
+  test(`upload dialog URL import fits at ${width}px with visible footer actions`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const errors = await mockApp(page);
+    await mockUploads(page);
+    await pasteImage(page, 'clipboard-preview.png');
+    const dialog = page.getByRole('dialog', { name: 'Add to your library' });
+    await dialog.locator('summary').filter({ hasText: 'Import from a URL' }).click();
+    await dialog
+      .getByRole('textbox', { name: 'Remote image URL' })
+      .fill('https://images.example.test/photo.png');
+    await dialog
+      .getByRole('button', { name: 'Import image', exact: true })
+      .scrollIntoViewIfNeeded();
+    const bounds = await dialog.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    const footer = await dialog.locator('.upload-footer').boundingBox();
+    expect(footer!.y + footer!.height).toBeLessThanOrEqual(900);
+    const field = await dialog.getByRole('textbox', { name: 'Remote image URL' }).boundingBox();
+    const button = await dialog
+      .getByRole('button', { name: 'Import image', exact: true })
+      .boundingBox();
+    if (width === 390) expect(button!.y).toBeGreaterThanOrEqual(field!.y + field!.height);
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/upload-url-${width}.png` });
+    expect(errors).toEqual([]);
+  });
+}

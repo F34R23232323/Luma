@@ -454,360 +454,386 @@
 
 <svelte:window onpaste={paste} />
 
-<Modal title="Add to your library" subtitle="A new home for your next idea." close={dismiss} wide>
-  <div
-    class="upload-drop"
-    class:dragging
-    role="button"
-    tabindex="0"
-    onkeydown={(e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
+<Modal
+  title="Add to your library"
+  subtitle="Choose files, paste an image, or import a link."
+  close={dismiss}
+  wide
+  class="library-upload-modal"
+>
+  <div class="upload-body">
+    <div
+      class="upload-drop"
+      class:dragging
+      role="button"
+      tabindex="0"
+      onkeydown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          input.click();
+        }
+      }}
+      onclick={() => input.click()}
+      ondragover={(e) => {
         e.preventDefault();
-        input.click();
-      }
-    }}
-    onclick={() => input.click()}
-    ondragover={(e) => {
-      e.preventDefault();
-      dragging = true;
-    }}
-    ondragleave={() => (dragging = false)}
-    ondrop={(e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      dragging = false;
-      add(e.dataTransfer?.files || null);
-    }}
-  >
-    <div class="upload-orb"><Icon name="cloud" size={30} /></div>
-    <h3>Drop something beautiful here</h3>
-    <p>or <span>browse files</span> to get started</p>
-    <small>JPG, PNG, WebP, GIF, BMP, TIFF, ICO, ZIP · Up to {maxUploadMB} MB each</small>
-  </div>
-  <input
-    class="visually-hidden"
-    type="file"
-    aria-label="Choose images or ZIP archives"
-    multiple
-    accept="image/*,.zip"
-    bind:this={input}
-    onchange={() => {
-      add(input.files);
-      input.value = '';
-    }}
-  />
-  <input
-    class="visually-hidden"
-    aria-label="Choose a folder"
-    type="file"
-    webkitdirectory
-    multiple
-    bind:this={folderInput}
-    onchange={() => {
-      add(folderInput.files);
-      folderInput.value = '';
-    }}
-  />
-  <input
-    class="visually-hidden"
-    aria-label="Take a photo"
-    type="file"
-    accept="image/*"
-    capture="environment"
-    bind:this={cameraInput}
-    onchange={() => {
-      add(cameraInput.files);
-      cameraInput.value = '';
-    }}
-  />
-  <input
-    class="visually-hidden"
-    type="file"
-    aria-label="Choose original interrupted file"
-    bind:this={resumeInput}
-    onchange={() => {
-      if (resumeInput.files?.[0]) restoreFile(resumeInput.files[0]);
-      resumeInput.value = '';
-    }}
-  />
-  {#if pending.length}<section class="pending-uploads">
-      <h4>Continue an interrupted upload</h4>
-      <p>Choose its original file to resume from the last confirmed chunk.</p>
-      {#each pending as item}<div>
-          <span>
-            {item.filename}<small>{bytes(item.offset)} of {bytes(item.size)}</small>
-          </span>{#if item.fingerprint}<button
-              class="text-button"
-              onclick={() => {
-                resumeTarget = item;
-                resumeInput.click();
-              }}
+        dragging = true;
+      }}
+      ondragleave={() => (dragging = false)}
+      ondrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragging = false;
+        add(e.dataTransfer?.files || null);
+      }}
+    >
+      <div class="upload-orb"><Icon name="cloud" size={30} /></div>
+      <h3>Drop images here</h3>
+      <p>or <span>browse files</span> to get started</p>
+      <small>JPG, PNG, WebP, GIF, BMP, TIFF, ICO, ZIP · Up to {maxUploadMB} MB each</small>
+    </div>
+    <input
+      class="visually-hidden"
+      type="file"
+      aria-label="Choose images or ZIP archives"
+      multiple
+      accept="image/*,.zip"
+      bind:this={input}
+      onchange={() => {
+        add(input.files);
+        input.value = '';
+      }}
+    />
+    <input
+      class="visually-hidden"
+      aria-label="Choose a folder"
+      type="file"
+      webkitdirectory
+      multiple
+      bind:this={folderInput}
+      onchange={() => {
+        add(folderInput.files);
+        folderInput.value = '';
+      }}
+    />
+    <input
+      class="visually-hidden"
+      aria-label="Take a photo"
+      type="file"
+      accept="image/*"
+      capture="environment"
+      bind:this={cameraInput}
+      onchange={() => {
+        add(cameraInput.files);
+        cameraInput.value = '';
+      }}
+    />
+    <input
+      class="visually-hidden"
+      type="file"
+      aria-label="Choose original interrupted file"
+      bind:this={resumeInput}
+      onchange={() => {
+        if (resumeInput.files?.[0]) restoreFile(resumeInput.files[0]);
+        resumeInput.value = '';
+      }}
+    />
+    {#if pending.length}<section class="pending-uploads">
+        <h4>Continue an interrupted upload</h4>
+        <p>Choose its original file to resume from the last confirmed chunk.</p>
+        {#each pending as item}<div>
+            <span>
+              {item.filename}<small>{bytes(item.offset)} of {bytes(item.size)}</small>
+            </span>{#if item.fingerprint}<button
+                class="text-button"
+                onclick={() => {
+                  resumeTarget = item;
+                  resumeInput.click();
+                }}
+              >
+                Choose original
+              </button>{/if}<button
+              class="icon-button"
+              aria-label={`Cancel interrupted ${item.filename}`}
+              onclick={() => discardPending(item.id)}
             >
-              Choose original
-            </button>{/if}<button
-            class="icon-button"
-            aria-label={`Cancel interrupted ${item.filename}`}
-            onclick={() => discardPending(item.id)}
-          >
-            <Icon name="close" />
-          </button>
-        </div>{/each}
-    </section>{/if}
-  <div class="upload-extra">
-    <button class="button small" disabled={clipboardBusy} onclick={pasteClipboard}>
-      <Icon name="copy" size={15} />Paste images
-    </button>
-    <button class="button small" onclick={() => folderInput.click()}>
-      <Icon name="folder" size={15} />Choose folder
-    </button><button class="button small" onclick={() => cameraInput.click()}>
-      <Icon name="camera" size={15} />Take photo
-    </button><span>Paste with Ctrl+V / ⌘V. Folders keep their structure.</span>
-  </div>
-  <div class="form-grid">
-    <label>
-      Destination folder<select
-        use:customSelect={options.folder}
-        bind:value={options.folder}
-        disabled={running}
-      >
-        <option value={null}>No folder · library root</option>{#each folders as f}<option
-            value={f.id}
-          >
-            {f.name}
-          </option>{/each}
-      </select>
-    </label>
-    <label>
-      Visibility<select
-        use:customSelect={options.visibility}
-        bind:value={options.visibility}
-        disabled={running}
-      >
-        <option value="private">Private · only you</option><option value="unlisted">
-          Unlisted · anyone with the link
-        </option><option value="public">Public</option>
-      </select>
-    </label>
-  </div>
-  <details class="upload-options">
-    <summary>Upload defaults <span>Format, tags, naming and more</span></summary>
+              <Icon name="close" />
+            </button>
+          </div>{/each}
+      </section>{/if}
+    <div class="upload-extra">
+      <button class="button small" disabled={clipboardBusy} onclick={pasteClipboard}>
+        <Icon name="copy" size={15} />Paste images
+      </button>
+      <button class="button small" onclick={() => folderInput.click()}>
+        <Icon name="folder" size={15} />Choose folder
+      </button><button class="button small" onclick={() => cameraInput.click()}>
+        <Icon name="camera" size={15} />Take photo
+      </button><span>Paste with Ctrl+V / ⌘V. Folders keep their structure.</span>
+    </div>
     <div class="form-grid">
       <label>
-        Collection<select
-          use:customSelect={options.collection}
-          bind:value={options.collection}
+        Destination folder<select
+          use:customSelect={options.folder}
+          bind:value={options.folder}
           disabled={running}
         >
-          <option value={null}>No collection</option>{#each collections as c}<option value={c.id}>
-              {c.name}
+          <option value={null}>No folder · library root</option>{#each folders as f}<option
+              value={f.id}
+            >
+              {f.name}
             </option>{/each}
         </select>
       </label>
       <label>
-        Automatic tags<input
-          bind:value={tags}
-          disabled={running}
-          placeholder="screenshots, work"
-          maxlength="1200"
-        />
-      </label>
-      <label>
-        Output format<select
-          use:customSelect={options.format}
-          bind:value={options.format}
+        Visibility<select
+          use:customSelect={options.visibility}
+          bind:value={options.visibility}
           disabled={running}
         >
-          <option value="original">Original format</option><option value="png">PNG</option><option
-            value="jpg"
-          >
-            JPG
-          </option><option value="webp">WebP · lossless</option><option value="gif">GIF</option>
-        </select>
-      </label>
-      <label>
-        JPEG quality <span>{options.quality}%</span><input
-          type="range"
-          min="1"
-          max="100"
-          bind:value={options.quality}
-          disabled={running}
-        />
-      </label>
-      <label>
-        Filename pattern<input
-          bind:value={options.filename_pattern}
-          maxlength="120"
-          disabled={running}
-        /><small>{'{name} {id} {date} {time} {year} {month} {day}'}</small>
-      </label>
-      <label>
-        Identical images<select
-          use:customSelect={options.duplicates}
-          bind:value={options.duplicates}
-          disabled={running}
-        >
-          <option value="keep">Keep another library entry</option><option value="skip">
-            Use existing image and its settings
-          </option><option value="reject">Reject duplicate</option>
-        </select>
-      </label>
-      <label>
-        Expire after hours<input
-          type="number"
-          min="1"
-          max="8760"
-          placeholder="Never"
-          bind:value={options.expires_hours}
-          disabled={running}
-        />
-      </label>
-      <label>
-        Parallel uploads<select
-          use:customSelect={concurrency}
-          bind:value={concurrency}
-          disabled={running}
-        >
-          {#each [1, 2, 3, 4] as n}<option value={n}>{n} at a time</option>{/each}
+          <option value="private">Private · only you</option><option value="unlisted">
+            Unlisted · anyone with the link
+          </option><option value="public">Public</option>
         </select>
       </label>
     </div>
-    <button class="button small" disabled={!ready || running} onclick={saveDefaults}>
-      Save as my defaults
-    </button>
-  </details>
-  <details class="upload-options">
-    <summary>Import from a URL <span>Public HTTP or HTTPS images</span></summary>
-    <form
-      class="remote-form"
-      onsubmit={(e) => {
-        e.preventDefault();
-        importURL();
-      }}
-    >
-      <input
-        type="url"
-        aria-label="Remote image URL"
-        placeholder="https://example.com/photo.jpg"
-        required
-        maxlength="2048"
-        bind:value={url}
-      /><button class="button" disabled={remoteBusy || !ready}>
-        {remoteBusy ? 'Importing…' : 'Import image'}
-      </button>
-    </form>
-    {#if remoteResult}<p class="remote-result">
-        <span>Image imported</span><button
-          class="text-button"
-          onclick={async () => {
-            await navigator.clipboard.writeText(remoteResult);
-            toast('Direct link copied');
+    <details class="upload-options">
+      <summary>
+        <Icon name="sliders" size={18} /><span class="summary-copy">
+          <strong>Upload defaults</strong><small>Format, tags, naming and more</small>
+        </span><span class="summary-chevron"><Icon name="down" size={16} /></span>
+      </summary>
+      <div class="options-body">
+        <div class="form-grid">
+          <label>
+            Collection<select
+              use:customSelect={options.collection}
+              bind:value={options.collection}
+              disabled={running}
+            >
+              <option value={null}>No collection</option>{#each collections as c}<option
+                  value={c.id}
+                >
+                  {c.name}
+                </option>{/each}
+            </select>
+          </label>
+          <label>
+            Automatic tags<input
+              bind:value={tags}
+              disabled={running}
+              placeholder="screenshots, work"
+              maxlength="1200"
+            />
+          </label>
+          <label>
+            Output format<select
+              use:customSelect={options.format}
+              bind:value={options.format}
+              disabled={running}
+            >
+              <option value="original">Original format</option><option value="png">
+                PNG
+              </option><option value="jpg"> JPG </option><option value="webp">
+                WebP · lossless
+              </option><option value="gif">GIF</option>
+            </select>
+          </label>
+          <label>
+            JPEG quality <span>{options.quality}%</span><input
+              type="range"
+              min="1"
+              max="100"
+              bind:value={options.quality}
+              disabled={running}
+            />
+          </label>
+          <label>
+            Filename pattern<input
+              bind:value={options.filename_pattern}
+              maxlength="120"
+              disabled={running}
+            /><small>{'{name} {id} {date} {time} {year} {month} {day}'}</small>
+          </label>
+          <label>
+            Identical images<select
+              use:customSelect={options.duplicates}
+              bind:value={options.duplicates}
+              disabled={running}
+            >
+              <option value="keep">Keep another library entry</option><option value="skip">
+                Use existing image and its settings
+              </option><option value="reject">Reject duplicate</option>
+            </select>
+          </label>
+          <label>
+            Expire after hours<input
+              type="number"
+              min="1"
+              max="8760"
+              placeholder="Never"
+              bind:value={options.expires_hours}
+              disabled={running}
+            />
+          </label>
+          <label>
+            Parallel uploads<select
+              use:customSelect={concurrency}
+              bind:value={concurrency}
+              disabled={running}
+            >
+              {#each [1, 2, 3, 4] as n}<option value={n}>{n} at a time</option>{/each}
+            </select>
+          </label>
+        </div>
+        <button class="button small" disabled={!ready || running} onclick={saveDefaults}>
+          Save as my defaults
+        </button>
+      </div>
+    </details>
+    <details class="upload-options">
+      <summary>
+        <Icon name="link" size={18} /><span class="summary-copy">
+          <strong>Import from a URL</strong><small>Save a public image to your library</small>
+        </span><span class="summary-chevron"><Icon name="down" size={16} /></span>
+      </summary>
+      <div class="options-body">
+        <form
+          class="remote-form"
+          onsubmit={(e) => {
+            e.preventDefault();
+            importURL();
           }}
         >
-          Copy image link
-        </button>
-      </p>{/if}<small>
-      Imported images use the defaults above. ZIP imports are limited to 100 images and 200 MB after
-      extraction.
-    </small>
-  </details>
-  <label class="keep-camera">
-    <input type="checkbox" bind:checked={options.use_folder_defaults} disabled={running} />Use
-    folder defaults, including inherited settings
-  </label>
-  <label class="keep-camera">
-    <input type="checkbox" bind:checked={options.retain_metadata} disabled={running} />Keep private
-    camera metadata, including location when present
-  </label>
-  <p class="form-hint">
-    <Icon name="shield" size={14} />Metadata is removed from delivered files. Library originals stay
-    unchanged when you apply effects. Paused uploads expire after 24 hours.
-  </p>
-  {#if error}<p class="inline-error" role="alert">
-      {error}
-      <a
-        href={error.toLowerCase().includes('quota') ? '/status/quota' : '/status/upload-failed'}
-        target="_blank"
-        rel="noreferrer"
-      >
-        Get help
-      </a>
-    </p>{/if}
-  {#if queue.length}<div class="queue-summary">
-      <div>
-        <strong>{total ? Math.round((transferred / total) * 100) : 0}%</strong><span>
-          {bytes(transferred)} of {bytes(total)}
-        </span><span>
-          {speed
-            ? `${bytes(speed)}/s · about ${eta < 60 ? `${eta}s` : `${Math.ceil(eta / 60)}m`} left`
-            : active
-              ? 'Processing images…'
-              : 'Ready when you are'}
-        </span>
-      </div>
-      <div class="progress">
-        <i style:width={`${total ? (transferred / total) * 100 : 0}%`}></i>
-      </div>
-    </div>
-    <div class="upload-queue">
-      {#each queue as item (item.id)}<div class="upload-item">
-          <div class="file-icon"><Icon name={item.state === 'done' ? 'check' : 'file'} /></div>
-          <div class="upload-item-body">
-            <strong>{item.file.webkitRelativePath || item.file.name}</strong><span>
-              {bytes(item.file.size)} · {item.error ||
-                (item.state === 'uploading'
-                  ? `${Math.round(item.progress)}% uploaded`
-                  : item.state)}
-            </span>{#if item.state === 'uploading'}<div class="progress">
-                <i style:width={`${item.progress}%`}></i>
-              </div>{/if}
-            {#if item.results}<details>
-                <summary>Archive results</summary>{#each item.results as r}<p
-                    class:import-error={!r.success}
-                  >
-                    {r.filename} · {r.success ? 'Imported' : r.error}{#if r.image}<button
-                        class="text-button"
-                        onclick={async () => {
-                          await navigator.clipboard.writeText(r.image!.url);
-                          toast('Image link copied');
-                        }}
-                      >
-                        Copy link
-                      </button>{/if}
-                  </p>{/each}
-              </details>{/if}
-          </div>
-          {#if item.state === 'done' && item.url}<button
-              class="icon-button"
-              aria-label="Copy uploaded image URL"
+          <label class="remote-url">
+            Image URL<input
+              type="url"
+              aria-label="Remote image URL"
+              placeholder="https://example.com/photo.jpg"
+              required
+              maxlength="2048"
+              bind:value={url}
+              disabled={remoteBusy}
+              aria-describedby="remote-url-help"
+            />
+          </label><button class="button" disabled={remoteBusy || !ready || !url.trim()}>
+            {remoteBusy ? 'Importing…' : 'Import image'}
+          </button>
+        </form>
+        {#if remoteResult}<p class="remote-result">
+            <span>Image imported</span><button
+              class="text-button"
               onclick={async () => {
-                await navigator.clipboard.writeText(item.url!);
+                await navigator.clipboard.writeText(remoteResult);
                 toast('Direct link copied');
               }}
             >
-              <Icon name="copy" />
+              Copy image link
             </button>
-          {:else if item.state === 'uploading' && !archive(item)}<button
-              class="text-button"
-              onclick={() => pause(item)}
-            >
-              Pause
-            </button>
-          {:else if item.state === 'paused' || item.state === 'error'}<button
-              class="text-button"
-              onclick={() => resume(item)}
-            >
-              {item.state === 'paused' ? 'Resume' : 'Retry'}
-            </button>{/if}
-          {#if !['done', 'cancelled', 'processing'].includes(item.state)}<button
-              class="icon-button"
-              aria-label="Cancel upload"
-              onclick={() => discard(item)}
-            >
-              <Icon name="close" />
-            </button>{/if}
-        </div>{/each}
-    </div>{/if}
-  <div class="modal-actions">
+          </p>{/if}<small id="remote-url-help">
+          Paste a direct HTTP or HTTPS image link. The image uses the destination and settings
+          above.
+        </small>
+      </div>
+    </details>
+    <label class="keep-camera">
+      <input type="checkbox" bind:checked={options.use_folder_defaults} disabled={running} />Use
+      folder defaults, including inherited settings
+    </label>
+    <label class="keep-camera">
+      <input type="checkbox" bind:checked={options.retain_metadata} disabled={running} />Keep
+      private camera metadata, including location when present
+    </label>
+    <p class="form-hint">
+      <Icon name="shield" size={14} />Metadata is removed from delivered files. Library originals
+      stay unchanged when you apply effects. Paused uploads expire after 24 hours.
+    </p>
+    {#if error}<p class="inline-error" role="alert">
+        {error}
+        <a
+          href={error.toLowerCase().includes('quota') ? '/status/quota' : '/status/upload-failed'}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Get help
+        </a>
+      </p>{/if}
+    {#if queue.length}<div class="queue-summary">
+        <div>
+          <strong>{total ? Math.round((transferred / total) * 100) : 0}%</strong><span>
+            {bytes(transferred)} of {bytes(total)}
+          </span><span>
+            {speed
+              ? `${bytes(speed)}/s · about ${eta < 60 ? `${eta}s` : `${Math.ceil(eta / 60)}m`} left`
+              : active
+                ? 'Processing images…'
+                : 'Ready when you are'}
+          </span>
+        </div>
+        <div class="progress">
+          <i style:width={`${total ? (transferred / total) * 100 : 0}%`}></i>
+        </div>
+      </div>
+      <div class="upload-queue">
+        {#each queue as item (item.id)}<div class="upload-item">
+            <div class="file-icon"><Icon name={item.state === 'done' ? 'check' : 'file'} /></div>
+            <div class="upload-item-body">
+              <strong>{item.file.webkitRelativePath || item.file.name}</strong><span>
+                {bytes(item.file.size)} · {item.error ||
+                  (item.state === 'uploading'
+                    ? `${Math.round(item.progress)}% uploaded`
+                    : item.state)}
+              </span>{#if item.state === 'uploading'}<div class="progress">
+                  <i style:width={`${item.progress}%`}></i>
+                </div>{/if}
+              {#if item.results}<details>
+                  <summary>Archive results</summary>{#each item.results as r}<p
+                      class:import-error={!r.success}
+                    >
+                      {r.filename} · {r.success ? 'Imported' : r.error}{#if r.image}<button
+                          class="text-button"
+                          onclick={async () => {
+                            await navigator.clipboard.writeText(r.image!.url);
+                            toast('Image link copied');
+                          }}
+                        >
+                          Copy link
+                        </button>{/if}
+                    </p>{/each}
+                </details>{/if}
+            </div>
+            {#if item.state === 'done' && item.url}<button
+                class="icon-button"
+                aria-label="Copy uploaded image URL"
+                onclick={async () => {
+                  await navigator.clipboard.writeText(item.url!);
+                  toast('Direct link copied');
+                }}
+              >
+                <Icon name="copy" />
+              </button>
+            {:else if item.state === 'uploading' && !archive(item)}<button
+                class="text-button"
+                onclick={() => pause(item)}
+              >
+                Pause
+              </button>
+            {:else if item.state === 'paused' || item.state === 'error'}<button
+                class="text-button"
+                onclick={() => resume(item)}
+              >
+                {item.state === 'paused' ? 'Resume' : 'Retry'}
+              </button>{/if}
+            {#if !['done', 'cancelled', 'processing'].includes(item.state)}<button
+                class="icon-button"
+                aria-label="Cancel upload"
+                onclick={() => discard(item)}
+              >
+                <Icon name="close" />
+              </button>{/if}
+          </div>{/each}
+      </div>{/if}
+  </div>
+  <div class="modal-actions upload-footer">
     <span class="muted">
       {queue.filter((q) => q.state === 'done').length} of {included.length} uploaded
     </span><button class="button" onclick={dismiss}>
@@ -825,6 +851,46 @@
 </Modal>
 
 <style>
+  :global(.modal.library-upload-modal) {
+    width: min(100%, 720px);
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  :global(.library-upload-modal > .modal-header) {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 24px 28px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .upload-body {
+    min-height: 0;
+    padding: 24px 28px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .upload-body .form-grid > label {
+    min-width: 0;
+  }
+  .upload-body .upload-drop {
+    padding: 24px 16px;
+  }
+  .upload-footer {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 16px 28px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .remote-result {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 13px;
+  }
   .keep-camera {
     display: flex;
     gap: 10px;
@@ -836,6 +902,7 @@
   .keep-camera input {
     width: 16px;
     height: 16px;
+    min-height: 16px;
     flex: none;
   }
 
@@ -880,22 +947,58 @@
     margin-left: auto;
   }
   .upload-options {
-    border-top: 1px solid var(--line-soft);
-    padding: 16px 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    margin-top: 12px;
+    overflow: hidden;
   }
   .upload-options summary {
     font-size: 13px;
     cursor: pointer;
     display: flex;
-    justify-content: space-between;
+    align-items: center;
     gap: 12px;
+    padding: 16px;
+    list-style: none;
   }
-  .upload-options summary span {
-    font-size: 12px;
-    color: var(--faint);
+  .upload-options summary::-webkit-details-marker {
+    display: none;
   }
-  .upload-options[open] > summary {
-    margin-bottom: 20px;
+  .upload-options summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+  .upload-options summary:hover {
+    background: var(--hover);
+  }
+  .summary-copy {
+    flex: 1;
+    min-width: 0;
+  }
+  .summary-copy strong {
+    display: block;
+    font-weight: 500;
+  }
+  .summary-chevron {
+    color: var(--muted);
+  }
+  .upload-options[open] .summary-chevron {
+    transform: rotate(180deg);
+  }
+  .options-body {
+    padding: 0 16px 18px;
+  }
+  .remote-url {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  .remote-form .button {
+    flex-shrink: 0;
+  }
+  .upload-options .summary-copy small {
+    margin-top: 4px;
+    line-height: 1.4;
   }
   .upload-options small {
     font-size: 11px;
@@ -907,6 +1010,7 @@
   .remote-form {
     display: flex;
     gap: 10px;
+    align-items: end;
   }
   .remote-form input {
     flex: 1;
@@ -945,8 +1049,28 @@
     color: var(--danger);
   }
   @media (max-width: 600px) {
-    .upload-options summary span {
-      display: none;
+    .upload-body .form-grid {
+      grid-template-columns: 1fr;
+    }
+    :global(.library-upload-modal > .modal-header) {
+      padding: 20px;
+    }
+    .upload-body {
+      padding: 18px;
+    }
+    .upload-footer {
+      padding: 14px 18px;
+    }
+    .upload-extra > span {
+      margin-left: 0;
+      width: 100%;
+    }
+    .remote-form {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .remote-url {
+      width: 100%;
     }
     .queue-summary > div:first-child {
       flex-wrap: wrap;

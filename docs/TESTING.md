@@ -135,3 +135,7 @@ These remaining checks require external credentials/services, native clients, ha
 ## Clipboard images — 2026-11-27 (Windows)
 
 Three focused Chrome fixture tests passed: dashboard destination selection, repeated image paste into the same queue, editable-field preservation, denied clipboard permission guidance, and the editor clipboard button opening pixels without an upload request. `npm run check` passed with zero errors/warnings. Clipboard reads are simulated; real browser permissions and live upload/storage are not verified. Updated editor/upload documentation previews accompany the upload-form refresh.
+
+## Upload form layout — 2026-11-27 (Windows)
+
+Five focused Chrome fixture checks passed for destination selection, clipboard behavior and URL-import layout at 1440px and 390px. After refining mobile spacing, both layout checks passed again. The URL field/button fit, the dialog has no horizontal overflow and footer actions remain within the viewport. `npm run check` passed with zero errors/warnings. Desktop and mobile upload previews were refreshed and visually inspected using synthetic data; remote fetching and live deployment are not verified.
