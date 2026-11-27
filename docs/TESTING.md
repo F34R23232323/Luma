@@ -1,5 +1,11 @@
 # Verification record
 
+## Docker formatting fix — 2026-11-27 (Windows)
+
+Reproduced the Docker build's formatting failure locally in `api/src/media.rs` and `api/src/processing.rs`, then applied `cargo fmt --manifest-path api/Cargo.toml --all`. The matching `cargo fmt --manifest-path api/Cargo.toml --all -- --check` passes after formatting. This changes layout only and retains the Docker formatting gate and committed dependency versions.
+
+The full Docker build and Rust unit tests were not rerun for this formatting-only fix: the local Docker Desktop Linux engine is unavailable. Compilation, runtime behavior and deployment are not newly verified by this check.
+
 ## Open-source presentation checkpoint — 2026-11-27 (Windows)
 
 The branding/documentation preparation was checked in the Windows source checkout:

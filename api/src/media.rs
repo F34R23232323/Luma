@@ -577,7 +577,9 @@ fn normalize_image_slug(value: &str) -> Result<Option<String>> {
     }
     if value.len() > 80
         || !value.as_bytes()[0].is_ascii_alphanumeric()
-        || !value.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+        || !value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
         || is_image_id(&value)
     {
         return Err(Error::bad("Use 1–80 letters, numbers, hyphens or underscores, starting with a letter or number. Image IDs are reserved."));
@@ -590,9 +592,19 @@ mod slug_tests {
 
     #[test]
     fn slugs_are_normalized_clearable_and_cannot_shadow_image_ids() {
-        assert!(matches!(normalize_image_slug("  My-Art_2 "), Ok(Some(value)) if value == "my-art_2"));
+        assert!(
+            matches!(normalize_image_slug("  My-Art_2 "), Ok(Some(value)) if value == "my-art_2")
+        );
         assert!(matches!(normalize_image_slug("  "), Ok(None)));
-        for invalid in ["../art", "a/b", "a.png", "-art", "art name", "é", "0123456789abcdef01234567"] {
+        for invalid in [
+            "../art",
+            "a/b",
+            "a.png",
+            "-art",
+            "art name",
+            "é",
+            "0123456789abcdef01234567",
+        ] {
             assert!(normalize_image_slug(invalid).is_err(), "{invalid}");
         }
         assert!(normalize_image_slug(&"a".repeat(80)).is_ok());
@@ -667,8 +679,10 @@ pub async fn update(
             .execute(&mut *tx)
             .await
             .map_err(|e| match &e {
-                sqlx::Error::Database(db) if db.is_unique_violation() =>
-                    Error(StatusCode::CONFLICT, "That image URL is already in use.".into()),
+                sqlx::Error::Database(db) if db.is_unique_violation() => Error(
+                    StatusCode::CONFLICT,
+                    "That image URL is already in use.".into(),
+                ),
                 _ => Error::from(e),
             })?;
     }
@@ -742,7 +756,10 @@ async fn deliver_inner(
         requested_id.to_owned()
     } else {
         sqlx::query_scalar::<_, String>("SELECT id FROM images WHERE custom_slug=$1")
-            .bind(requested_id).fetch_optional(&app.db).await?.ok_or_else(Error::missing)?
+            .bind(requested_id)
+            .fetch_optional(&app.db)
+            .await?
+            .ok_or_else(Error::missing)?
     };
     let im = authorize(&app, &h, &id, t.share.as_deref(), t.album.as_deref()).await?;
     let im = crate::versions::resolve(&app, im, t.version).await?;

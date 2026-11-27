@@ -4,6 +4,10 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ## Unreleased
 
+### Fixed
+
+- Formatted the image URL and GIF regression code so API/worker Docker builds pass the Rust formatting gate.
+
 ### Added
 
 - Public-source project documentation, MIT license, contributor guide and pull request template.

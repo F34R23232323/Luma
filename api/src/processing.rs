@@ -738,10 +738,20 @@ mod tests {
         }
         artwork.save(&input).unwrap();
         for discord in [false, true] {
-            child(&input, &output, &Transform {
-                format: Some("gif".into()), discord: Some(discord), ..Default::default()
-            }, false).unwrap();
-            let decoder = image::codecs::gif::GifDecoder::new(BufReader::new(File::open(&output).unwrap())).unwrap();
+            child(
+                &input,
+                &output,
+                &Transform {
+                    format: Some("gif".into()),
+                    discord: Some(discord),
+                    ..Default::default()
+                },
+                false,
+            )
+            .unwrap();
+            let decoder =
+                image::codecs::gif::GifDecoder::new(BufReader::new(File::open(&output).unwrap()))
+                    .unwrap();
             let frames = decoder.into_frames().collect_frames().unwrap();
             assert_eq!(frames.len(), if discord { 2 } else { 1 });
             for frame in frames {
@@ -750,7 +760,10 @@ mod tests {
                     if (8..24).contains(&x) && (5..15).contains(&y) {
                         assert_eq!(pixel.0, [117, 150, 255, 255]);
                     } else {
-                        assert_eq!(pixel.0[3], 0, "Transparent background became visible at {x},{y}");
+                        assert_eq!(
+                            pixel.0[3], 0,
+                            "Transparent background became visible at {x},{y}"
+                        );
                     }
                 }
             }
