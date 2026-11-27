@@ -1,0 +1,20 @@
+# Default: database overrides these values after an administrator saves branding.
+# Set BRANDING_SOURCE=file to make this file authoritative. APP_NAME / ACCENT_COLOR
+# always override their fields. See docs/BRANDING.md.
+[branding]
+name = "Luma"
+accent = "#b7a1ff"
+# background = "#0d0e12"
+description = "A little space for your images."
+login_heading = "Your images.\nA place to belong."
+login_subtitle = "A thoughtful home for the things you create."
+footer = "Made for the way you create."
+support_url = ""
+terms_url = ""
+privacy_url = ""
+default_theme = "midnight"
+social_links = []
+# Upload assets in Administration, then use their UUIDs here in file-owned mode.
+# logo = "..."
+# favicon = "..."
+# font = "..."

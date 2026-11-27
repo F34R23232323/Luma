@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Luma</title>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="#b7a1ff"/>
+  <path d="M21 17v27h25" stroke="#151020" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="36" y="15" width="13" height="13" rx="4" fill="#f2f1f7"/>
+</svg>

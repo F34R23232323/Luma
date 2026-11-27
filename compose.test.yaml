@@ -1,0 +1,59 @@
+# Isolated API tests. Use a distinct project name and these ports.
+services:
+  api:
+    ports: ['127.0.0.1:18080:8080']
+    environment:
+      PUBLIC_URL: http://localhost:13001
+      INTERNAL_HOSTS: api:8080,localhost:8080,127.0.0.1:8080,localhost:18080,127.0.0.1:18080
+      DNS_RESOLVER: dns:5300
+      TRUSTED_PROXIES: ${TEST_TRUSTED_PROXIES:-172.19.0.0/16}
+      GEOIP_DATABASE: /fixtures/GeoIP2-Country-Test.mmdb
+      WEBHOOK_ALLOW_HTTP: 'true'
+      MAIL_MODE: file
+      LOGIN_ATTEMPTS: '100'
+      OIDC_ISSUER: http://oidc:13003
+      OIDC_CLIENT_ID: luma-tests
+      OIDC_CLIENT_SECRET: test-secret-for-isolated-provider
+      OIDC_ALLOW_HTTP: 'true'
+      NO_PROXY: localhost,127.0.0.1,::1,oidc
+      no_proxy: localhost,127.0.0.1,::1,oidc
+    volumes: ['./tests:/fixtures:ro']
+    networks: [default, hooks]
+  worker:
+    environment:
+      PUBLIC_URL: http://localhost:13001
+      MAIL_MODE: file
+      LOGIN_ATTEMPTS: '100'
+      WEBHOOK_ALLOW_HTTP: 'true'
+    networks: [default, hooks]
+  web:
+    ports: !override ['127.0.0.1:13001:3000']
+    environment:
+      ORIGIN: http://localhost:13001
+  oidc:
+    image: luma-web
+    entrypoint: [node, /fixtures/oidc-provider.mjs]
+    volumes: ['./tests:/fixtures:ro']
+    ports: ['127.0.0.1:13003:13003']
+  dns:
+    image: luma-web
+    entrypoint: [node, /fixtures/domain-dns.mjs]
+    volumes: ['./tests:/fixtures:ro']
+    ports: ['127.0.0.1:18054:5301']
+  hooks:
+    image: luma-web
+    entrypoint: [node, /fixtures/webhook-receiver.mjs]
+    volumes: ['./tests:/fixtures:ro']
+    ports: ['127.0.0.1:18055:80']
+    networks:
+      default: {}
+      hooks:
+        ipv4_address: 93.184.216.2
+        aliases: [receiver.public.test]
+# A narrow, internal-only test network lets real outbound delivery exercise the
+# production public-IP check without allowing private targets. Never use it in production.
+networks:
+  hooks:
+    internal: true
+    ipam:
+      config: [{subnet: 93.184.216.0/29}]

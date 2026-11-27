@@ -1,0 +1,1 @@
+{"name":"luma-workspace","private":true,"scripts":{"dev":"npm --prefix web run dev -- --host 0.0.0.0 --port 5173","check":"npm --prefix web run check","build":"npm --prefix web run build","test":"TEST_API_URL=http://localhost:18080 TEST_ORIGIN=http://localhost:13001 python3 tests/integration.py"}}

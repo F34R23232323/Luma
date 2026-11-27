@@ -1,0 +1,52 @@
+[package]
+name = "luma-api"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/F34R23232323/Luma"
+
+[dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["trace", "limit", "set-header", "cors"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "postgres", "uuid", "chrono", "json", "derive", "migrate", "macros"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+argon2 = "0.5"
+rand = "0.8"
+sha2 = "0.10"
+hex = "0.4"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff", "ico"] }
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
+object_store = { version = "0.14.2", features = ["aws"] }
+bytes = "1"
+futures = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+url = "2"
+toml = "0.8"
+aes-gcm = "0.10"
+base64 = "0.22"
+totp-rs = { version = "5", features = ["gen_secret", "otpauth"] }
+webauthn-rs = { version = "0.5", features = ["danger-allow-state-serialisation"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls"] }
+openidconnect = { version = "4", default-features = false, features = ["reqwest", "rustls-tls"] }
+
+zip = { version = "9.8.2", default-features = false, features = ["deflate"] }
+
+kamadak-exif = "0.6"
+font8x8 = "0.3"
+gif = "0.14"
+png = "0.18"
+hmac = "0.12"
+ipnet = "2"
+maxminddb = "0.27"
+hickory-proto = { version = "0.26.4", default-features = false }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+
+[profile.release]
+strip = true
+lto = "thin"

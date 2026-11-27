@@ -1,0 +1,2 @@
+[uploads]
+max_file_bytes = 20971520 # 1 KiB–20 MiB; decoded-image limits are independent

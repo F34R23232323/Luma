@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+.agents
+.codex
+.aws
+.openai
+.data
+backups
+web/node_modules
+web/.svelte-kit
+web/build
+api/target
+test-results
+web/test-results

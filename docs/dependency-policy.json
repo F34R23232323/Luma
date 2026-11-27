@@ -1,0 +1,11 @@
+{
+  "reviews": [
+    {
+      "advisory": "RUSTSEC-2023-0071",
+      "package": "rsa",
+      "version": "0.9.10",
+      "review_until": "2026-12-27",
+      "reason": "openidconnect 4.1.0 requires rsa 0.9. Luma verifies provider JWT signatures using public keys and never instantiates an RSA private signing/decryption key. Reassess on OIDC, RSA, or signing changes; upgrade when upstream supports rsa 0.10. Raw audit retains this finding."
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="100" viewBox="0 0 360 100" fill="none">
+  <title>Luma</title>
+  <g transform="translate(8 18)">
+    <rect x="2" y="2" width="60" height="60" rx="18" fill="#b7a1ff"/>
+    <path d="M21 17v27h25" stroke="#151020" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="36" y="15" width="13" height="13" rx="4" fill="#f2f1f7"/>
+  </g>
+  <!-- Outlined lettering keeps the wordmark independent of installed fonts. -->
+  <g stroke="#f2f1f7" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M101 25v49"/>
+    <path d="M126 42v20q0 13 13 13t13-13V42"/>
+    <path d="M177 75V43m0 9q0-11 12-11t12 11v23m0-23q0-11 12-11t12 11v23"/>
+    <path d="M276 43v32m0-16q0-18-14-18t-14 18 14 18 14-18"/>
+  </g>
+  <circle cx="304" cy="74" r="6" fill="#b7a1ff"/>
+</svg>

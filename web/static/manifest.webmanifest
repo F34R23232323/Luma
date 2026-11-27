@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "Luma · Your image workspace",
+  "short_name": "Luma",
+  "description": "Your images. Your space. Your rules.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d0e12",
+  "theme_color": "#0d0e12",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

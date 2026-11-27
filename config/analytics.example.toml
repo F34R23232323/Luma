@@ -1,0 +1,5 @@
+[analytics]
+retention_days = 90 # 1–365; aggregate image request counters are retained with images
+enabled = true # hard disable overrides database-backed collection preference
+anonymize = true # HMAC rotates daily; mask IPv4 /24 and IPv6 /48 before hashing
+referrers = true # hostname only; never paths, queries or credentials

@@ -1,0 +1,9 @@
+# Supply TLS/DNS and the external proxy network in your own Traefik installation.
+services:
+  web:
+    labels:
+      traefik.enable: 'true'
+      traefik.http.routers.luma.rule: Host(`images.example.com`)
+      traefik.http.routers.luma.entrypoints: websecure
+      traefik.http.routers.luma.tls: 'true'
+      traefik.http.services.luma.loadbalancer.server.port: '3000'

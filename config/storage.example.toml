@@ -1,0 +1,3 @@
+[storage]
+provider = "local" # local or s3; all credentials belong in environment variables
+deduplication = "owner" # owner or none; quotas always count logical image/version bytes

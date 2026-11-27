@@ -1,0 +1,23 @@
+# Only use with -p luma-storage-test or luma-restore-test.
+services:
+  api:
+    ports: ['127.0.0.1:18081:8080']
+    environment:
+      PUBLIC_URL: http://localhost:13002
+      INTERNAL_HOSTS: api:8080,localhost:8080,localhost:18081,127.0.0.1:18081
+      STORAGE_PROVIDER: local
+      LOGIN_ATTEMPTS: '100'
+  worker:
+    environment:
+      PUBLIC_URL: http://localhost:13002
+      STORAGE_PROVIDER: local
+  web:
+    ports: !override ['127.0.0.1:13002:3000']
+    environment:
+      ORIGIN: http://localhost:13002
+  minio:
+    ports: ['127.0.0.1:19000:9000']
+  scanner-fixture:
+    image: luma-web
+    entrypoint: [node, /fixtures/scanner-fixture.mjs]
+    volumes: ['./tests:/fixtures:ro']

@@ -1,0 +1,18 @@
+# Changelog
+
+User-visible changes are recorded here alongside their Git commits. Release tags are created separately when a release is ready.
+
+## Unreleased
+
+### Added
+
+- Public-source project documentation, MIT license, contributor guide and pull request template.
+- `AGENTS.md` with architecture, commands, data boundaries, maintenance guidance, and a commit/push workflow that keeps completed updates visible on GitHub.
+- Refined SVG logo, transparent PNG icon, outlined wordmark and illustrated README banner.
+- A visual tour of workspace pages, editors, uploads, sharing, administration, public pages, mobile layouts, themes and setup/status screens.
+- A reproducible Playwright screenshot command with synthetic data and no dependency on live accounts, PostgreSQL or Redis.
+- A documented `.env.example`, deployment guide and stricter source-export/ignore rules for local secrets and generated files.
+
+### Existing platform in the initial source
+
+- Self-hosted image library with ShareX uploads, processing, editors, sharing, local/S3 storage, accounts, analytics and administration. See [FEATURES.md](docs/FEATURES.md) for implemented behavior and limitations and [TESTING.md](docs/TESTING.md) for historical verification.

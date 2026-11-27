@@ -1,0 +1,11 @@
+[Unit]
+Description=Verified Luma database and object backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/luma
+ExecStart=/usr/bin/sh /opt/luma/scripts/backup.sh
+ExecStartPost=/usr/bin/python3 /opt/luma/scripts/retain-backups.py /opt/luma/backups --days 30 --keep 7 --apply
+UMask=0077

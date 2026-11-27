@@ -1,0 +1,37 @@
+{
+  "name": "luma-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "build": "vite build",
+    "test:ui": "playwright test --config playwright.ui.config.ts",
+    "screenshots": "playwright test --config playwright.docs.config.ts",
+    "start": "node build"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.0",
+    "@sveltejs/adapter-node": "^6.0.6",
+    "@sveltejs/kit": "^3.4.1",
+    "lucide-svelte": "^0.468.0",
+    "qrcode": "^1.5.4",
+    "svelte": "^5.57.1",
+    "vite": "^8.0.12"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
+    "@sveltejs/vite-plugin-svelte": "^7.0.0",
+    "@types/node": "^24.0.0",
+    "@types/qrcode": "^1.5.6",
+    "prettier": "^3.10.1",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte-check": "^4.3.0",
+    "typescript": "^6.0.0"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  }
+}

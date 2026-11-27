@@ -1,0 +1,567 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// Isolate UI regressions from the database: real Svelte pages, deterministic API responses.
+const image = {
+  id: '1234567890abcdef12345678',
+  custom_slug: null,
+  title: 'Blue artwork',
+  filename: 'art.png',
+  description: '',
+  extension: 'png',
+  mime: 'image/png',
+  size: 1024,
+  width: 1200,
+  height: 800,
+  folder_id: null,
+  visibility: 'unlisted',
+  favorite: false,
+  tags: [],
+  source: 'Web',
+  frames: 1,
+  sha256: 'test',
+  original_filename: 'art.png',
+  rating: 0,
+  pinned: false,
+  palette: [],
+  metadata: {},
+  views: 0,
+  downloads: 0,
+  created_at: '2026-11-27T10:00:00Z',
+  updated_at: '2026-11-27T10:00:00Z',
+  deleted_at: null,
+  expires_at: null
+};
+const metrics = {
+  requests: 18,
+  viewer_visits: 1,
+  unique_viewer_days: 1,
+  downloads: 0,
+  bandwidth: 3400000,
+  automated_requests: 3,
+  thumbnails: 5,
+  conditional_requests: 0,
+  cache_hits: 2,
+  cache_misses: 1,
+  transforms: 1,
+  average_ms: 4
+};
+const inventory = {
+  images: 37,
+  trash: 1,
+  storage: 4900000,
+  quota: 10000000000,
+  today: 38,
+  week: 38,
+  month: 38,
+  folders: 1,
+  collections: 0,
+  all_time_requests: 17,
+  all_time_downloads: 0
+};
+
+async function mockApp(
+  page: Page,
+  initial: Partial<Omit<typeof image, 'custom_slug'>> & { custom_slug?: string | null } = {}
+) {
+  let currentImage = { ...image, ...initial };
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    const endpoint = url.pathname.replace('/api/v1', '');
+    let data: unknown = [];
+    if (endpoint === '/branding') return route.fulfill({ status: 503, json: {} });
+    if (endpoint === '/auth/status')
+      data = {
+        initialized: true,
+        name: 'Luma',
+        accent: '#b7a1ff',
+        max_upload_size: 20971520,
+        announcements: []
+      };
+    else if (endpoint === '/auth/me')
+      data = {
+        id: 'owner',
+        name: 'Test account',
+        email: 'test@example.test',
+        role: 'admin',
+        quota: inventory.quota,
+        settings: {},
+        permissions: ['*']
+      };
+    else if (endpoint === '/folders')
+      data = [
+        {
+          id: 'folder',
+          name: 'A folder with a long descriptive name',
+          parent_id: null,
+          count: 1,
+          size: 1024,
+          color: '#b7a1ff'
+        }
+      ];
+    else if (endpoint === '/stats')
+      data = {
+        summary: { ...inventory, favorites: 0, requests: 18, downloads: 0 },
+        quota: inventory.quota,
+        bandwidth: 0,
+        history: [],
+        formats: [],
+        sources: [],
+        activity: []
+      };
+    else if (endpoint === '/images') data = { images: [currentImage], total: 1 };
+    else if (endpoint === `/images/${image.id}`) {
+      if (route.request().method() === 'PATCH')
+        currentImage = { ...currentImage, ...route.request().postDataJSON() };
+      data = currentImage;
+    } else if (endpoint === '/notifications') data = { notifications: [], unread: 0 };
+    else if (endpoint === '/admin') data = { users: [] };
+    else if (endpoint.endsWith('/comments')) data = { available: false, comments: [] };
+    else if (endpoint === '/profiles')
+      data = [
+        {
+          id: 'profile',
+          name: 'Desktop captures',
+          folder_id: null,
+          collection_id: null,
+          visibility: 'unlisted',
+          tags: [],
+          date_routing: 'none',
+          expires_hours: null,
+          max_size: 20971520,
+          revoked_at: null,
+          last_used_at: null,
+          upload_count: 3,
+          created_at: image.created_at,
+          options: {
+            rules: [
+              { kind: 'filename', pattern: '*.png', key: '', folder_id: 'folder', subpath: '' }
+            ]
+          }
+        }
+      ];
+    else if (endpoint === '/analytics')
+      data = {
+        current: metrics,
+        previous: Object.fromEntries(Object.keys(metrics).map((key) => [key, 0])),
+        inventory,
+        history: [{ ...metrics, at: image.created_at }],
+        uploads: [],
+        storage_history: [],
+        downloads: [],
+        most_viewed: [],
+        formats: [],
+        folder_storage: [],
+        sources: [],
+        recent: [],
+        popular: [],
+        shares: [],
+        active_folders: [],
+        activity: [],
+        distributions: {},
+        collection: {
+          enabled: true,
+          geography: false,
+          country_database: false,
+          retention_days: 90
+        },
+        first_recorded_at: image.created_at,
+        period: {
+          start: '2026-10-28T00:00:00Z',
+          end: '2026-11-27T00:00:00Z',
+          days: 30,
+          bucket: 'day'
+        },
+        scope: {},
+        can_global: true
+      };
+    await route.fulfill({ json: data });
+  });
+  await page.route(/\/(i|t)\//, (route) =>
+    route.fulfill({ path: 'tests/fixtures/viewer.png', contentType: 'image/png' })
+  );
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Open Blue artwork', exact: true })).toBeVisible();
+  return errors;
+}
+
+async function navigate(page: Page, name: string) {
+  const open = page.getByRole('button', { name: 'Open navigation', exact: true });
+  if (await open.isVisible()) await open.click();
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: new RegExp(`^${name}( \\d+)?$`) })
+    .click();
+}
+
+async function studioImage(page: Page) {
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 200;
+    const ctx = canvas.getContext('2d')!;
+    for (let x = 0; x < 320; x += 4) {
+      ctx.fillStyle = x % 8 === 0 ? '#ffffff' : '#222222';
+      ctx.fillRect(x, 0, 4, 200);
+    }
+    return canvas.toDataURL().split(',')[1];
+  });
+  await page.getByLabel('Open image file', { exact: true }).setInputFiles({
+    name: 'stripes.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(png, 'base64')
+  });
+  await expect(page.getByLabel('Image editing canvas', { exact: true })).toBeVisible();
+}
+
+test('image studio edits pixels, preserves regions across tabs, and resumes saved projects', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await navigate(page, 'Image editor');
+  await studioImage(page);
+  const canvas = page.getByLabel('Image editing canvas', { exact: true });
+  const original = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  await page.getByRole('button', { name: 'Apply to whole image', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Select region 1', exact: true })).toBeVisible();
+  expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).not.toBe(original);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).toBe(original);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await page.getByRole('button', { name: 'Select region 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Solid cover', exact: true }).click();
+  const pixel = () =>
+    canvas.evaluate((el: HTMLCanvasElement) => [
+      ...el.getContext('2d')!.getImageData(150, 100, 1, 1).data
+    ]);
+  expect(await pixel()).toEqual([0, 0, 0, 255]);
+  await page.getByRole('button', { name: 'Original', exact: true }).click();
+  expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).toBe(original);
+  // Export must ignore the temporary Original preview and contain the flattened edit.
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download image', exact: true }).click();
+  const exported = await download;
+  expect(exported.suggestedFilename()).toBe('stripes.png');
+  const stream = await exported.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(chunk);
+  expect(
+    await page.evaluate(async (base64) => {
+      const im = new Image();
+      im.src = `data:image/png;base64,${base64}`;
+      await im.decode();
+      const c = document.createElement('canvas');
+      c.width = im.width;
+      c.height = im.height;
+      c.getContext('2d')!.drawImage(im, 0, 0);
+      return [...c.getContext('2d')!.getImageData(150, 100, 1, 1).data];
+    }, Buffer.concat(chunks).toString('base64'))
+  ).toEqual([0, 0, 0, 255]);
+  await page.getByRole('button', { name: 'Original', exact: true }).click();
+  await page.getByLabel('Project name', { exact: true }).fill('Private screenshot');
+  await page.getByRole('button', { name: 'Save project', exact: true }).click();
+  await expect(page.getByText('Saved in this browser', { exact: true })).toBeVisible();
+  await navigate(page, 'All images');
+  await navigate(page, 'Image editor');
+  expect(await pixel()).toEqual([0, 0, 0, 255]);
+  await page.reload();
+  await navigate(page, 'Image editor');
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(page.getByLabel('Project name', { exact: true })).toHaveValue('Private screenshot');
+  expect(await pixel()).toEqual([0, 0, 0, 255]);
+  expect(errors).toEqual([]);
+});
+
+test('image studio draws and moves blocks, supports all effects, and uploads flattened copies with explicit visibility', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await navigate(page, 'Image editor');
+  await studioImage(page);
+  const canvas = page.getByLabel('Image editing canvas', { exact: true });
+  const box = (await canvas.boundingBox())!;
+  await page.getByLabel('Canvas zoom', { exact: true }).selectOption('50');
+  expect(Math.round((await canvas.boundingBox())!.width)).toBe(160);
+  await page.getByLabel('Canvas zoom', { exact: true }).selectOption('0');
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 90, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Select region 1', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Select / move', exact: true }).click();
+  const left = Number(await page.getByLabel('Left', { exact: true }).inputValue());
+  await page.mouse.move(box.x + 50, box.y + 45);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 70, box.y + 55);
+  await page.mouse.up();
+  expect(Number(await page.getByLabel('Left', { exact: true }).inputValue())).toBeGreaterThan(left);
+  const effects = [];
+  for (const effect of ['Soft blur', 'Pixelate', 'Motion blur', 'Solid cover']) {
+    await page.getByRole('button', { name: effect, exact: true }).click();
+    effects.push(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL()));
+  }
+  expect(new Set(effects).size).toBe(4);
+  await page.getByLabel('Region shape', { exact: true }).selectOption('ellipse');
+  await page.getByLabel('Width', { exact: true }).fill('75');
+  await page.getByLabel('Width', { exact: true }).press('Tab');
+  const uploads: {
+    options: { visibility: string; duplicates: string; retain_metadata: boolean };
+    size: number;
+  }[] = [];
+  const bodies: Buffer[] = [];
+  await page.route('**/api/v1/uploads**', async (route) => {
+    const req = route.request();
+    if (req.url().endsWith('/uploads') && req.method() === 'POST') {
+      uploads.push(req.postDataJSON());
+      await route.fulfill({ json: { id: 'studio-upload' } });
+    } else if (req.method() === 'PATCH') {
+      bodies.push(req.postDataBuffer()!);
+      await route.fulfill({ json: { offset: bodies.at(-1)!.length } });
+    } else if (req.url().endsWith('/complete'))
+      await route.fulfill({ json: { id: 'edited', url: 'http://localhost/i/edited.png' } });
+    else await route.fulfill({ json: {} });
+  });
+  await page.getByRole('button', { name: 'Upload to library', exact: true }).click();
+  await expect(page.getByLabel('Private image URL', { exact: true })).toHaveValue(
+    'http://localhost/i/edited.png'
+  );
+  await page.getByRole('button', { name: 'Create image URL', exact: true }).click();
+  await expect(page.getByLabel('Shareable image URL', { exact: true })).toHaveValue(
+    'http://localhost/i/edited.png'
+  );
+  expect(uploads.map((u) => u.options.visibility)).toEqual(['private', 'unlisted']);
+  expect(
+    uploads.every((u) => u.options.duplicates === 'keep' && u.options.retain_metadata === false)
+  ).toBe(true);
+  expect(bodies[0].subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  expect(bodies[0].length).toBe(uploads[0].size);
+  await page.screenshot({ path: 'test-results/image-studio-desktop.png', fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test('image studio exports JPEG and WebP and reports failed uploads without a link', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await navigate(page, 'Image editor');
+  await studioImage(page);
+  for (const format of ['jpg', 'webp']) {
+    await page.getByLabel('Export format', { exact: true }).selectOption(format);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download image', exact: true }).click();
+    const result = await download;
+    expect(result.suggestedFilename()).toBe(`stripes.${format}`);
+    const stream = await result.createReadStream(),
+      chunks: Buffer[] = [];
+    for await (const chunk of stream!) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    if (format === 'jpg') expect(body.subarray(0, 3).toString('hex')).toBe('ffd8ff');
+    else expect(body.subarray(8, 12).toString()).toBe('WEBP');
+  }
+  let cancelled = false;
+  await page.route('**/api/v1/uploads**', async (route) => {
+    const method = route.request().method();
+    if (method === 'POST') await route.fulfill({ json: { id: 'failed-upload' } });
+    else if (method === 'PATCH')
+      await route.fulfill({ status: 413, json: { error: 'Storage quota exceeded.' } });
+    else {
+      cancelled = true;
+      await route.fulfill({ json: {} });
+    }
+  });
+  await page.getByRole('button', { name: 'Create image URL', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Storage quota exceeded.');
+  expect(cancelled).toBe(true);
+  await expect(page.getByLabel('Shareable image URL', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create image URL', exact: true })).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('image studio project backup round trips and invalid imports preserve the current image', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await navigate(page, 'Image editor');
+  await studioImage(page);
+  await page.getByRole('button', { name: 'Pixelate', exact: true }).click();
+  await page.getByRole('button', { name: 'Apply to whole image', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Project backup', exact: true }).click();
+  const file = await download,
+    stream = await file.createReadStream(),
+    chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(chunk);
+  const backup = Buffer.concat(chunks);
+  const project = JSON.parse(backup.toString());
+  expect(project.source).toMatch(/^data:image\/png;base64,/);
+  expect(project.regions[0].kind).toBe('pixelate');
+  await page.getByRole('button', { name: 'Save project', exact: true }).click();
+  await expect(page.getByText('Saved in this browser', { exact: true })).toBeVisible();
+  await page.reload();
+  await navigate(page, 'Image editor');
+  await page
+    .getByLabel('Open project file', { exact: true })
+    .setInputFiles({ name: 'stripes.luma.json', mimeType: 'application/json', buffer: backup });
+  await expect(page.getByRole('button', { name: 'Select region 1', exact: true })).toBeVisible();
+  await page.getByLabel('Open project file', { exact: true }).setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"version":8}')
+  });
+  await expect(page.getByRole('alert')).toContainText('not a supported Luma project');
+  await expect(page.getByRole('button', { name: 'Select region 1', exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('image studio fits a phone and provides precise region controls', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await mockApp(page);
+  await navigate(page, 'Image editor');
+  await studioImage(page);
+  await page.getByRole('button', { name: 'Apply to whole image', exact: true }).click();
+  await page.getByLabel('Width', { exact: true }).fill('80');
+  await page.getByLabel('Width', { exact: true }).press('Tab');
+  await expect(page.getByLabel('Width', { exact: true })).toHaveValue('80');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/image-studio-mobile.png', fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+for (const changedAfterLoad of [false, true]) {
+  test(`dashboard copies the exact imported GIF slug (database changed after load: ${changedAfterLoad})`, async ({
+    page
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (text: string) => {
+            (window as unknown as { copiedLink: string }).copiedLink = text;
+          },
+          write: async (items: ClipboardItem[]) => {
+            (window as unknown as { copiedLink: string }).copiedLink = await (
+              await items[0].getType('text/plain')
+            ).text();
+          }
+        }
+      });
+    });
+    const imported = {
+      extension: 'gif',
+      mime: 'image/gif',
+      frames: 2,
+      custom_slug: 'uBCbEUJVe9yW'
+    };
+    const errors = await mockApp(page, {
+      ...imported,
+      custom_slug: changedAfterLoad ? null : imported.custom_slug
+    });
+    if (changedAfterLoad) {
+      await page.route(`**/api/v1/images/${image.id}`, (route) =>
+        route.fulfill({ json: { ...image, ...imported } })
+      );
+    }
+    const copied = () =>
+      page.evaluate(() => (window as unknown as { copiedLink: string }).copiedLink);
+    await page.getByRole('button', { name: 'Open Blue artwork', exact: true }).hover();
+    await page.getByRole('button', { name: 'Copy link to Blue artwork', exact: true }).click();
+    await expect.poll(copied).toMatch(/\/i\/uBCbEUJVe9yW\.gif$/);
+    await page.getByRole('button', { name: 'More actions for Blue artwork', exact: true }).click();
+    await page.getByRole('button', { name: 'Copy direct link', exact: true }).click();
+    await expect.poll(copied).toMatch(/\/i\/uBCbEUJVe9yW\.gif$/);
+    await page.getByRole('button', { name: 'Open Blue artwork', exact: true }).click();
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Image URL', exact: true })).toHaveValue(
+      /\/i\/uBCbEUJVe9yW\.gif$/
+    );
+    await page.getByRole('button', { name: 'Copy direct link', exact: true }).click();
+    await expect.poll(copied).toMatch(/\/i\/uBCbEUJVe9yW\.gif$/);
+    // Clearing a slug externally must restore the ID instead of copying a retired alias.
+    await page.route(`**/api/v1/images/${image.id}`, (route) =>
+      route.fulfill({ json: { ...image, ...imported, custom_slug: null } })
+    );
+    await page.getByRole('button', { name: 'Copy direct link', exact: true }).click();
+    await expect.poll(copied).toMatch(new RegExp(`/i/${image.id}\\.gif$`));
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`custom dropdowns and ShareX configuration at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const errors = await mockApp(page);
+    await navigate(page, 'ShareX integration');
+    await page.getByRole('button', { name: 'Configure', exact: true }).click();
+    const modal = page.getByRole('dialog');
+    await expect(modal).toBeVisible();
+    const visibility = modal.getByRole('combobox', { name: 'Visibility', exact: true });
+    await visibility.click();
+    await expect(page.getByRole('listbox', { name: 'Visibility', exact: true })).toBeVisible();
+    await page.getByRole('option', { name: 'Private · sign-in required', exact: true }).tap();
+    await expect(visibility).toHaveText('Private · sign-in required');
+    await visibility.press('ArrowDown');
+    await visibility.press('Home');
+    await visibility.press('Enter');
+    await expect(visibility).toHaveText('Unlisted · anyone with link');
+    await visibility.click();
+    const bounds = await page
+      .getByRole('listbox', { name: 'Visibility', exact: true })
+      .boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(900);
+    await visibility.press('Escape');
+    await expect(modal).toBeVisible();
+    await expect(page.locator('select:visible')).toHaveCount(0);
+    await modal.getByText('Processing & links', { exact: true }).click();
+    await expect(modal.getByRole('combobox', { name: 'Output format', exact: true })).toBeVisible();
+    await modal
+      .getByRole('combobox', { name: 'Output format', exact: true })
+      .scrollIntoViewIfNeeded();
+    await modal.screenshot({ path: `test-results/upload-profile-processing-${width}.png` });
+    await modal.getByText('Automatic routing', { exact: true }).click();
+    await modal.getByLabel('Uploader metadata', { exact: true }).scrollIntoViewIfNeeded();
+    await expect(modal.getByRole('button', { name: 'Save profile', exact: true })).toBeInViewport();
+    await expect(modal.getByRole('button', { name: 'Close dialog', exact: true })).toBeInViewport();
+    expect(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await modal.screenshot({ path: `test-results/upload-profile-routing-${width}.png` });
+    expect(errors).toEqual([]);
+  });
+
+  test(`analytics and image inspector fit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const errors = await mockApp(page);
+    await navigate(page, 'Analytics');
+    await expect(page.getByRole('heading', { name: 'Library now', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Traffic', exact: true })).toBeVisible();
+    const period = page.getByRole('combobox', { name: 'Analytics date range' });
+    await period.click();
+    await page.getByRole('option', { name: 'Last 24 hours' }).click();
+    await expect(period).toHaveText('Last 24 hours');
+    await expect(page.getByRole('combobox', { name: 'Analytics interval' })).toHaveText('Hourly');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true
+    );
+    await page.screenshot({ path: `test-results/analytics-${width}.png`, fullPage: true });
+    await navigate(page, 'All images');
+    await page.getByRole('button', { name: 'Open Blue artwork', exact: true }).click();
+    await page.getByRole('button', { name: 'Details', exact: true }).click();
+    const rating = page.locator('.image-rating');
+    const pin = rating.getByRole('button', { name: 'Pin image' });
+    await pin.scrollIntoViewIfNeeded();
+    const starBox = await rating.getByRole('button', { name: 'Rate 5 stars' }).boundingBox();
+    const pinBox = await pin.boundingBox();
+    expect(pinBox!.y).toBeGreaterThanOrEqual(starBox!.y + starBox!.height);
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    await page.getByLabel('URL slug', { exact: true }).fill('blue-art');
+    const saved = page.waitForRequest(
+      (req) => req.method() === 'PATCH' && req.url().endsWith(`/images/${image.id}`)
+    );
+    await page.getByRole('button', { name: 'Save image URL', exact: true }).click();
+    expect((await saved).postDataJSON()).toEqual({ custom_slug: 'blue-art' });
+    await expect(page.getByRole('textbox', { name: 'Image URL', exact: true })).toHaveValue(
+      /\/i\/blue-art\.png/
+    );
+    expect(errors).toEqual([]);
+  });
+}

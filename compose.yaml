@@ -1,0 +1,137 @@
+name: luma
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: luma
+      POSTGRES_USER: luma
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/configure.sh first}
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U luma]
+      interval: 5s
+      retries: 15
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: [redis-server, --appendonly, 'yes', --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    volumes: [redis:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      retries: 15
+    restart: unless-stopped
+  api:
+    image: luma-api
+    build: {context: ., target: api}
+    environment: &api-env
+      DATABASE_URL: postgres://luma:${POSTGRES_PASSWORD}@postgres:5432/luma
+      REDIS_URL: redis://redis:6379
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      STORAGE_DEDUPLICATION:
+      CORS_ORIGINS:
+      CLAMAV_ADDRESS:
+      AWS_BUCKET: ${AWS_BUCKET:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_ALLOW_HTTP: ${AWS_ALLOW_HTTP:-false}
+      # Internal object storage must bypass any proxy injected by the host.
+      NO_PROXY: localhost,127.0.0.1,::1,api,postgres,redis,minio,clamav,${STORAGE_NO_PROXY:-}
+      no_proxy: localhost,127.0.0.1,::1,api,postgres,redis,minio,clamav,${STORAGE_NO_PROXY:-}
+      SETUP_TOKEN:
+      BOOTSTRAP_ADMIN_EMAIL:
+      BOOTSTRAP_ADMIN_NAME:
+      BOOTSTRAP_ADMIN_PASSWORD:
+      BOOTSTRAP_PASSWORD_FILE:
+      BOOTSTRAP_CONFIG_FILE:
+      APP_NAME:
+      ACCENT_COLOR:
+      BRANDING_SOURCE:
+      SESSION_DAYS:
+      LOGIN_ATTEMPTS:
+      MAX_UPLOAD_BYTES:
+      INTERNAL_HOSTS:
+      TRUSTED_PROXIES:
+      GEOIP_DATABASE:
+      ANALYTICS_ENABLED:
+      ANALYTICS_ANONYMIZE:
+      WEBHOOK_ALLOW_HTTP:
+      DNS_RESOLVER:
+      ANALYTICS_RETENTION_DAYS:
+      SMTP_HOST:
+      SMTP_PORT:
+      SMTP_FROM:
+      SMTP_USER:
+      SMTP_PASSWORD:
+      OIDC_ISSUER:
+      OIDC_CLIENT_ID:
+      OIDC_CLIENT_SECRET:
+    volumes: [media:/data, './config:/config:ro']
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:8080/api/v1/health]
+      interval: 15s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 2
+  worker:
+    image: luma-api
+    build: {context: ., target: api}
+    command: [worker]
+    environment: *api-env
+    volumes: [media:/data, './config:/config:ro']
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1
+  web:
+    image: luma-web
+    build: {context: ., target: web}
+    environment:
+      API_URL: http://api:8080
+      ORIGIN: ${PUBLIC_URL:-http://localhost:3000}
+      BODY_SIZE_LIMIT: 22M
+    ports: ['${PORT:-3000}:3000']
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    mem_limit: 256m
+  minio:
+    image: luma-minio
+    build: {context: ./deploy/minio}
+    profiles: [s3]
+    command: [server, /data, --console-address, ':9001']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+    volumes: [minio:/data]
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9000/minio/health/live]
+      interval: 10s
+      retries: 15
+    restart: unless-stopped
+    mem_limit: 512m
+  clamav:
+    image: clamav/clamav:1.4_base
+    profiles: [scanner]
+    volumes: [clamav:/var/lib/clamav]
+    healthcheck:
+      test: [CMD, clamdcheck.sh]
+      interval: 30s
+      start_period: 180s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 1536m
+volumes:
+  postgres:
+  redis:
+  media:
+  minio:
+  clamav:

@@ -1,0 +1,115 @@
+# Verification record
+
+## Open-source presentation checkpoint — 2026-11-27 (Windows)
+
+The branding/documentation preparation was checked in the Windows source checkout:
+
+- `npm run check`: passed with 0 errors and 0 warnings.
+- `npm run build`: passed. Vite retains its advisory about a client chunk larger than 500 kB.
+- `npm --prefix web run test:ui`: all 11 existing UI regression tests passed.
+- `npm --prefix web run screenshots`: passed; 81 real-interface previews with synthetic fixtures, no page errors, no horizontal document overflow, and visible images loaded before capture.
+- Local Markdown targets were checked across all 29 Markdown files with no missing files. Public-source candidates excluded `.env`, runtime TOML, private data, dependencies and build output; a credential-pattern check found no matches. This is not a security audit.
+
+The capture suite covers workspace panels, editing/sharing tools, administration, public routes, mobile layouts, themes, ten setup steps and status pages. Screenshots are not evidence of working backend integrations. PostgreSQL/Redis/API/storage tests, source archive execution and live deployment were not rerun for this presentation change; Python was unavailable in this Windows environment. The implementation verification below is a retained historical record, not a new result from this checkpoint.
+
+## Historical implementation verification
+
+The following verification used real PostgreSQL, Redis, Rust API/worker and production Node frontend containers in a **Linux x86-64** workspace on **2026-11-27**. Every test deployment had separate volumes and loopback ports from the main sample library. Its release results are recorded below.
+
+## Release results
+
+| Check | Result |
+| --- | --- |
+| Locked Rust release build, formatting and unit tests | Passed; 13 tests |
+| Production frontend build and strict Svelte/TypeScript check | Passed; 0 errors / 0 warnings |
+| API, worker, setup and retention suites | Passed; 119 tests |
+| Full MinIO/restic/storage recovery lifecycle | Passed; 315.5 seconds |
+| Complete Chromium/axe regression | Passed; all 33 workflows in 4.0 minutes |
+| Generated API contract | 168 operations / 71 schemas; current |
+| Main-instance upgrade and fresh restore | Passed; all 12 image IDs, dimensions, folders, privacy and original byte hashes preserved through all 21 migrations |
+| Final desktop/viewer/mobile visual check | Passed; no browser errors or mobile horizontal overflow |
+| npm dependency audit | 0 findings |
+| Raw Rust dependency audit | 1 reviewed RSA advisory, 2 maintenance warnings; see DEPENDENCIES.md |
+
+## Coverage
+
+The Rust build runs 13 unit tests covering transform/input budgets, GIF pixels, folder/path/domain validation, proxy trust and privacy, metadata derivation, scanner framing and storage key recognition. The Docker build uses `cargo fmt --check`, a locked release build and release tests. Frontend builds run strict TypeScript/Svelte checks before compiling.
+
+The Python suite has **120 tests** across 23 files: 119 API/worker/setup/retention checks plus one complete storage lifecycle. These assert authentication and account recovery, TOTP/passkeys/OIDC, scoped token and cross-owner denial, real streaming/resumable/ZIP uploads, decoded pixels/animation, immutable originals and saved versions, generated SXCU routing, private cache reauthorization, atomic share limits/revocation, DNS UDP/TCP and Host isolation, search/OCR/folders/albums, analytics values and privacy, administrative policies, actual signed webhook retries, guest/request admission, branding, setup and CORS.
+
+The storage lifecycle uses a real pinned MinIO build and restic: integrity/corruption detection, conservative GC, source-preserving migration, mismatched-destination rejection, remote reads/writes and private denial, scanner protocol success/detection/failure, all-object backup, encrypted S3 snapshot/read-check/restore, empty-deployment Luma restore, recovered capabilities/versions, overwrite refusal and account deletion after restore.
+
+The **33 Chromium Playwright workflows** use actual uploads, downloads and mutations, not just rendered headings. They cover the library/viewer/editor, pixel-level redaction, touch/clipboard/slideshow, advanced search/collections, analytics, admin/account security, branding/themes, API explorer/webhooks/notifications, public sharing/community/PWA, ten-step setup with its actual SXCU upload, bulk tools with interrupted-chunk retry, all 16 custom status illustrations and a real unreachable-API frontend. Automated axe checks cover sign-in, library, viewer, dark/light settings, admin/mobile and status screens using WCAG 2 A/AA, 2.1 AA and 2.2 AA rules. This does not replace manual assistive-technology testing.
+
+Visual captures are in ignored `test-results/`. The sample library's 12 images are real uploads credited in ASSETS.md. Dashboard/report values come from the database; none are fabricated.
+
+## Reproduce API and browser verification
+
+Use a disposable host/project, never a production instance. Requirements: Docker with Compose v2.24.4+, Node 24, Python 3.11+ with Pillow, and Chromium. Browser tests use `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if supplied, otherwise `/usr/bin/chromium` when installed, otherwise Playwright's managed Chromium.
+
+```sh
+sh scripts/configure.sh
+python3 -m venv .data/test-python
+. .data/test-python/bin/activate
+pip install -r tests/requirements.txt
+npm ci --prefix web
+cd web && npx playwright install --with-deps chromium && cd ..
+chmod 755 tests
+chmod 644 tests/GeoIP2-Country-Test.mmdb
+docker compose -p luma-test -f compose.yaml -f compose.test.yaml build
+docker compose -p luma-test -f compose.yaml -f compose.test.yaml up -d postgres redis
+export TEST_TRUSTED_PROXIES=$(docker network inspect luma-test_default --format '{{(index .IPAM.Config 0).Subnet}}')
+docker compose -p luma-test -f compose.yaml -f compose.test.yaml up -d --no-build --wait
+umask 077
+mkdir -p .data
+docker compose -p luma-test -f compose.yaml -f compose.test.yaml exec -T api cat /data/setup-key > .data/test-setup-key
+python3 scripts/api-spec.py --check
+sh scripts/test-api.sh
+cd web && npx playwright test
+```
+
+Run API suites sequentially: they temporarily change policy/branding and restore it. Do not run browser checks during these mutations or restart services during browser tests. Setup tests create/remove only `luma-setup-test` and `luma-setup-browser`. The main test project is retained for diagnosis; delete its volumes only when you explicitly want to discard test data.
+
+The country fixture is synthetic public test data; UID 10001 must be able to read it. Broad test-network proxy trust is only for the isolated forwarding-header fixture and must not be copied to production. The webhook receiver uses a narrow, internal Docker subnet to exercise public-IP SSRF policy without allowing private destinations.
+
+Fresh tests create `.data/test-account.json` with private generated credentials. Playwright traces can contain passwords, cookies and capabilities. Never publish `.data`, traces, generated SXCU exports or backups. CI intentionally publishes only the public Rust advisory report.
+
+## Reproduce storage verification
+
+Build `luma-api` and `luma-web` first. Build the optional MinIO image with `docker compose --profile s3 build minio`. Install `boto3` into your active test Python environment and place a trusted executable of **restic 0.18.1 or compatible** at `.data/bin/restic`. The test also supports its local `.data/storage-test-python` dependency directory.
+
+```sh
+python3 tests/storage.py
+```
+
+This uses and removes only `luma-storage-test` and `luma-restore-test`; both need ports 18081/13002/19000 free. Allow enough disk for two temporary deployments, full backups and Docker's storage driver. Stop concurrent image builds on small workspaces. During the final dependency regression, one attempt verified restored objects but exhausted disk creating a frontend container. After reclaiming unused build caches, the complete 315.5-second lifecycle passed. The main library was subsequently backed up and restored separately, with all twelve image records and original byte hashes verified.
+
+## Dependency and CI checks
+
+See [DEPENDENCIES.md](DEPENDENCIES.md) and the raw/summary reports. npm audit reports zero findings. Rust retains one explicitly reviewed public-key-only RSA advisory plus two unmaintained-package warnings. The exact-version review expires on 2026-12-27; unreviewed or expired vulnerabilities fail CI.
+
+`.github/workflows/quality.yml` supplies build/API/browser/spec checks and weekly/push/PR dependency scans. Component commands are verified locally; a hosted GitHub Actions run requires this source to be pushed to a repository. Storage lifecycle verification is separate because it needs additional MinIO/restic provisioning and disk.
+
+## Manual deployment checks
+
+### Image editor tab verification (2026-11-27)
+
+The Windows Chrome UI regression suite passed all 11 tests, including five new image-editor tests. These cover drawing/moving regions; all four effects; exact dimensions and zoom; undo/redo; retaining edits when switching tabs; IndexedDB save/reload/resume; portable project export/import and invalid-project rejection; flattened PNG output even while previewing the original; JPEG/WebP file signatures; private versus unlisted upload options and actual request bytes; failed-upload cleanup; and the 390px layout. Desktop and mobile screenshots were inspected. `npm run check` passed with zero errors/warnings and `npm run build` passed (with a large-chunk advisory).
+
+Browser tests mock the API. They verify the existing upload protocol used by the editor, not live storage, deployment, or public URL delivery. Saved projects remain in the current browser; backups include the original image. Animated input is frozen to a still frame. Input formats depend on browser decoding; server-side library import retains its existing format restrictions.
+
+Run the tests with `npm --prefix web run test:ui`. On Windows, `PLAYWRIGHT_CHROMIUM_EXECUTABLE` can point to an installed Chrome executable. This session managed the two preview servers directly because Playwright's Windows server teardown stalled; all assertions and the full test run completed successfully.
+
+### External services and devices
+
+- Native Windows ShareX and PowerShell, Flameshot, Discord GIF save/favorites and live Discord webhooks.
+- Production SMTP/OIDC credentials, real domain DNS/TLS/CDN, AWS S3/R2 credentials and host backup timers. Local OIDC, DNS, webhook and real MinIO contracts are covered automatically.
+- A real ClamAV signature database and signature freshness; protocol acceptance/detection/fail-closed behavior is covered.
+- Positive arbitrary public URL fetching under the deployment's egress policy; this workspace blocks direct public fetches, while SSRF rejection paths are tested.
+- ARM64 builds, Safari/Firefox, physical touch/security-key devices, full assistive-technology review, decoder fuzzing, sustained load/HA and independent penetration testing.
+
+These remaining checks require external credentials/services, native clients, hardware or a production-like environment. They are not claimed as completed by the automated suite.
+
+## Delivered source
+
+`python3 scripts/package-source.py /absolute/path/luma-source.zip` exports the complete source, lockfiles, migrations, configuration examples, tests, CI and documentation. It excludes local credentials, runtime dependencies, media, backups and browser traces. The delivered archive was CRC-checked and searched for the generated workspace/test passwords; none were included. Private pre-upgrade and post-upgrade backups remain in the ignored `.data` directory of this workspace.

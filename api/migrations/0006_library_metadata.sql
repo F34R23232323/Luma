@@ -1,0 +1,13 @@
+ALTER TABLE images ADD COLUMN original_filename text NOT NULL DEFAULT '';
+UPDATE images SET original_filename=filename;
+ALTER TABLE images ADD COLUMN rating smallint NOT NULL DEFAULT 0 CHECK(rating BETWEEN 0 AND 5);
+ALTER TABLE images ADD COLUMN pinned boolean NOT NULL DEFAULT false;
+ALTER TABLE images ADD COLUMN metadata jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE images ADD COLUMN palette integer[] NOT NULL DEFAULT '{}';
+ALTER TABLE images ADD COLUMN perceptual_hash bigint;
+ALTER TABLE images ADD COLUMN ocr_text text NOT NULL DEFAULT '';
+CREATE INDEX images_owner_rating ON images(owner_id,rating DESC);
+CREATE INDEX images_palette ON images USING gin(palette);
+CREATE TABLE saved_searches(id uuid PRIMARY KEY,owner_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,name text NOT NULL,query jsonb NOT NULL,layout text NOT NULL DEFAULT 'masonry',created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(owner_id,name));
+CREATE TABLE tags(owner_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,name text NOT NULL,color text NOT NULL DEFAULT '#b7a1ff',PRIMARY KEY(owner_id,name));
+INSERT INTO jobs(image_id,kind) SELECT id,'metadata' FROM images;

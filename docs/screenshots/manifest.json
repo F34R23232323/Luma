@@ -1,0 +1,334 @@
+{
+  "generated": "2026-11-27",
+  "source": "Real Svelte UI with synthetic API fixtures; not live backend verification.",
+  "viewport": {
+    "desktop": "1440×960",
+    "mobile": "390×844"
+  },
+  "captures": [
+    {
+      "file": "library.png",
+      "title": "Image library"
+    },
+    {
+      "file": "library-list.png",
+      "title": "List layout"
+    },
+    {
+      "file": "library-filters.png",
+      "title": "Search and filters"
+    },
+    {
+      "file": "bulk-tools.png",
+      "title": "Bulk tools"
+    },
+    {
+      "file": "dashboard.png",
+      "title": "Dashboard"
+    },
+    {
+      "file": "favorites.png",
+      "title": "Favorites"
+    },
+    {
+      "file": "folders.png",
+      "title": "Folders"
+    },
+    {
+      "file": "collections.png",
+      "title": "Collections"
+    },
+    {
+      "file": "shared-links.png",
+      "title": "Shared links"
+    },
+    {
+      "file": "sharex-integration.png",
+      "title": "ShareX integration"
+    },
+    {
+      "file": "analytics.png",
+      "title": "Analytics"
+    },
+    {
+      "file": "integrations.png",
+      "title": "Integrations"
+    },
+    {
+      "file": "upload-requests.png",
+      "title": "Upload requests"
+    },
+    {
+      "file": "trash.png",
+      "title": "Trash"
+    },
+    {
+      "file": "settings.png",
+      "title": "Settings"
+    },
+    {
+      "file": "theme-amoled-black.png",
+      "title": "AMOLED Black theme"
+    },
+    {
+      "file": "theme-arctic.png",
+      "title": "Arctic theme"
+    },
+    {
+      "file": "theme-obsidian.png",
+      "title": "Obsidian theme"
+    },
+    {
+      "file": "theme-aurora.png",
+      "title": "Aurora theme"
+    },
+    {
+      "file": "theme-purple-glass.png",
+      "title": "Purple Glass theme"
+    },
+    {
+      "file": "theme-ocean.png",
+      "title": "Ocean theme"
+    },
+    {
+      "file": "theme-light.png",
+      "title": "Light theme"
+    },
+    {
+      "file": "theme-system-default.png",
+      "title": "System Default theme"
+    },
+    {
+      "file": "account.png",
+      "title": "Account and sessions"
+    },
+    {
+      "file": "account-security.png",
+      "title": "Passkeys, two-factor authentication and API tokens"
+    },
+    {
+      "file": "storage.png",
+      "title": "Storage usage"
+    },
+    {
+      "file": "administration.png",
+      "title": "Administration"
+    },
+    {
+      "file": "admin-system.png",
+      "title": "System"
+    },
+    {
+      "file": "admin-moderation.png",
+      "title": "Moderation"
+    },
+    {
+      "file": "admin-workers-jobs.png",
+      "title": "Workers & jobs"
+    },
+    {
+      "file": "admin-api-tokens.png",
+      "title": "API tokens"
+    },
+    {
+      "file": "admin-audit-logs.png",
+      "title": "Audit & logs"
+    },
+    {
+      "file": "branding.png",
+      "title": "Application branding"
+    },
+    {
+      "file": "domains.png",
+      "title": "Delivery domains"
+    },
+    {
+      "file": "policy.png",
+      "title": "Registration & account policies"
+    },
+    {
+      "file": "roles.png",
+      "title": "Roles & permissions"
+    },
+    {
+      "file": "image-editor.png",
+      "title": "Browser image editor"
+    },
+    {
+      "file": "viewer.png",
+      "title": "Image viewer and transforms"
+    },
+    {
+      "file": "image-details.png",
+      "title": "Image metadata, tags and ratings"
+    },
+    {
+      "file": "image-sharing.png",
+      "title": "Direct links and sharing"
+    },
+    {
+      "file": "protected-link.png",
+      "title": "Passwords, expiry and access limits"
+    },
+    {
+      "file": "versions.png",
+      "title": "Image version history"
+    },
+    {
+      "file": "layer-editor.png",
+      "title": "Layers and image editing"
+    },
+    {
+      "file": "sharex-profile.png",
+      "title": "ShareX upload profile"
+    },
+    {
+      "file": "sharex-routing.png",
+      "title": "ShareX routing rules"
+    },
+    {
+      "file": "uploads.png",
+      "title": "Upload queue and defaults"
+    },
+    {
+      "file": "notifications.png",
+      "title": "Notifications"
+    },
+    {
+      "file": "mobile-library.png",
+      "title": "Mobile library"
+    },
+    {
+      "file": "mobile-editor.png",
+      "title": "Mobile image editor"
+    },
+    {
+      "file": "explore.png",
+      "title": "Community Explore"
+    },
+    {
+      "file": "guest-upload.png",
+      "title": "Guest uploads"
+    },
+    {
+      "file": "upload-request.png",
+      "title": "Public upload request"
+    },
+    {
+      "file": "album.png",
+      "title": "Public album"
+    },
+    {
+      "file": "public-viewer.png",
+      "title": "Public image viewer"
+    },
+    {
+      "file": "api-explorer.png",
+      "title": "API explorer"
+    },
+    {
+      "file": "password-reset.png",
+      "title": "Password reset"
+    },
+    {
+      "file": "register.png",
+      "title": "Account registration"
+    },
+    {
+      "file": "email-verification.png",
+      "title": "Email verification"
+    },
+    {
+      "file": "status-400.png",
+      "title": "Status 400"
+    },
+    {
+      "file": "status-401.png",
+      "title": "Status 401"
+    },
+    {
+      "file": "status-403.png",
+      "title": "Status 403"
+    },
+    {
+      "file": "status-404.png",
+      "title": "Status 404"
+    },
+    {
+      "file": "status-410.png",
+      "title": "Status 410"
+    },
+    {
+      "file": "status-413.png",
+      "title": "Status 413"
+    },
+    {
+      "file": "status-415.png",
+      "title": "Status 415"
+    },
+    {
+      "file": "status-429.png",
+      "title": "Status 429"
+    },
+    {
+      "file": "status-500.png",
+      "title": "Status 500"
+    },
+    {
+      "file": "status-502.png",
+      "title": "Status 502"
+    },
+    {
+      "file": "status-503.png",
+      "title": "Status 503"
+    },
+    {
+      "file": "sign-in.png",
+      "title": "Sign in"
+    },
+    {
+      "file": "setup.png",
+      "title": "First-run setup"
+    },
+    {
+      "file": "setup-01.png",
+      "title": "Setup step 1"
+    },
+    {
+      "file": "setup-02.png",
+      "title": "Setup step 2"
+    },
+    {
+      "file": "setup-03.png",
+      "title": "Setup step 3"
+    },
+    {
+      "file": "setup-04.png",
+      "title": "Setup step 4"
+    },
+    {
+      "file": "setup-05.png",
+      "title": "Setup step 5"
+    },
+    {
+      "file": "setup-06.png",
+      "title": "Setup step 6"
+    },
+    {
+      "file": "setup-07.png",
+      "title": "Setup step 7"
+    },
+    {
+      "file": "setup-08.png",
+      "title": "Setup step 8"
+    },
+    {
+      "file": "setup-09.png",
+      "title": "Setup step 9"
+    },
+    {
+      "file": "setup-10.png",
+      "title": "Setup step 10"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+[security]
+session_days = 7 # 1–30
+login_attempts = 15 # per account per 15 minutes; 1–100
+trusted_proxies = [] # exact reverse proxy IP/CIDRs; empty ignores X-Forwarded-For
+
+# Cross-origin browser clients may use scoped tokens; session credentials are not allowed.
+# Exact origins only; restart required. Environment override: CORS_ORIGINS.
+cors_origins = []

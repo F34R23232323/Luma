@@ -1,0 +1,45 @@
+"""Advanced ShareX contracts tested using the exported uploader configuration."""
+import io,json,secrets,unittest
+from PIL import Image
+from integration import Client,initialize,BASE
+class Profiles(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if BASE!='http://localhost:18080':raise RuntimeError('Use the isolated test API.')
+        cls.admin,_=initialize()
+    def setUp(self):
+        self.creds={'name':'Profile fixture','email':f'profile-{secrets.token_hex(6)}@example.test','password':secrets.token_urlsafe(30),'role':'user'}
+        s,r,_=self.admin.request('/api/v1/admin/users','POST',self.creds);self.assertEqual(s,200,r);self.owner=r['id'];self.client=Client();self.assertEqual(self.client.request('/api/v1/auth/login','POST',self.creds)[0],200)
+    def tearDown(self):self.client.request('/api/v1/account','DELETE',{'password':self.creds['password'],'confirmation':self.creds['email']})
+    def call(self,path,method='GET',data=None,status=200):
+        s,r,_=self.client.request(path,method,data);self.assertEqual(s,status,r);return r
+    def folder(self,name):return self.call('/api/v1/folders','POST',{'name':name})['id']
+    def image(self,fmt='PNG'):
+        out=io.BytesIO();Image.new('RGB',(32,24),(67,160,120)).save(out,fmt);return out.getvalue()
+    def upload(self,config,name='image.png',data=None,status=200,arguments=None):
+        boundary='----'+secrets.token_hex(10);body=b''
+        for k,v in (config.get('Arguments',{}) if arguments is None else arguments).items():body+=f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+        body+=f'--{boundary}\r\nContent-Disposition: form-data; name="{config["FileFormName"]}"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()+(self.image() if data is None else data)+f'\r\n--{boundary}--\r\n'.encode()
+        # Exercise the exported endpoint through the frontend exactly as an external uploader does.
+        s,r,_=Client().request(config['RequestURL'],'POST',body,{**config['Headers'],'Origin':None,'Content-Type':f'multipart/form-data; boundary={boundary}'});self.assertEqual(s,status,r);return r
+    def profile(self,**values):return self.call('/api/v1/profiles','POST',{'name':'Advanced profile','visibility':'unlisted','tags':['sharex'],'date_routing':'none',**values})
+    def test_01_mime_routes_detected_bytes_and_viewer_preference(self):
+        base=self.folder('Default');gifs=self.folder('GIFs')
+        profile=self.profile(folder_id=base,date_routing='monthname',options={'url_kind':'viewer','upload':{'filename_pattern':'Capture-{date}-{id}'},'rules':[{'kind':'mime','pattern':'image/gif','folder_id':gifs}]})
+        result=self.upload(profile['sxcu'],'disguised.png',self.image('GIF'));self.assertIn('/view/',result['url']);self.assertIn('/i/',result['direct_url']);im=self.call('/api/v1/images/'+result['id']);self.assertEqual(im['extension'],'gif');self.assertTrue(im['filename'].startswith('Capture-'))
+        folders={f['id']:f for f in self.call('/api/v1/folders')};parent=folders[im['folder_id']]['parent_id'];self.assertEqual(folders[parent]['parent_id'],gifs)
+        self.assertEqual(Client().request(result['direct_url'],raw=True)[2]['Content-Type'],'image/gif')
+        png=self.upload(profile['sxcu']);im=self.call('/api/v1/images/'+png['id']);folders={f['id']:f for f in self.call('/api/v1/folders')};self.assertEqual(folders[folders[im['folder_id']]['parent_id']]['parent_id'],base)
+    def test_02_filename_priority_and_explicit_metadata(self):
+        named=self.folder('Screenshots');work=self.folder('Work')
+        rules=[{'kind':'filename','pattern':'Screenshot-*.png','folder_id':named},{'kind':'metadata','key':'project','pattern':'work','folder_id':work,'subpath':'{year}'}]
+        profile=self.profile(options={'metadata':{'project':'work'},'rules':rules});config=profile['sxcu'];self.assertEqual(json.loads(config['Arguments']['metadata']),{'project':'work'})
+        image=self.upload(config,'Screenshot-123.png');self.assertEqual(self.call('/api/v1/images/'+image['id'])['folder_id'],named)
+        image=self.upload(config);im=self.call('/api/v1/images/'+image['id']);folders={f['id']:f for f in self.call('/api/v1/folders')};self.assertEqual(folders[im['folder_id']]['parent_id'],work)
+        image=self.upload(config,arguments={});self.assertIsNone(self.call('/api/v1/images/'+image['id'])['folder_id'])
+        rotated=self.call('/api/v1/profiles/'+profile['id']+'/rotate','POST');self.assertEqual(rotated['sxcu']['Arguments'],config['Arguments']);self.upload(config,status=401)
+    def test_03_limits_format_duplicate_and_live_updates(self):
+        p=self.profile(max_size=1024,options={'upload':{'format':'jpg','quality':65,'duplicates':'skip'}});r=self.upload(p['sxcu']);self.assertTrue(r['url'].endswith('.jpg'));self.assertEqual(self.upload(p['sxcu'])['id'],r['id']);self.upload(p['sxcu'],data=self.image()+b'0'*2048,status=413)
+        folder=self.folder('Changed');self.call('/api/v1/profiles/'+p['id'],'PATCH',{'name':'Updated','folder_id':folder,'visibility':'private','tags':[],'date_routing':'none','options':{'upload':{'format':'webp'}}})
+        image=self.upload(p['sxcu']);im=self.call('/api/v1/images/'+image['id']);self.assertEqual(im['folder_id'],folder);self.assertEqual(im['extension'],'webp');self.assertEqual(Client().request(image['url'])[0],404)
+if __name__=='__main__':unittest.main(verbosity=2)

@@ -1,0 +1,75 @@
+name: Quality and dependency checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 7 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web && npm audit --prefix web
+      - run: cargo install cargo-audit --locked
+      - name: Record raw Rust advisories and apply the documented reachability review
+        shell: bash
+        run: |
+          set +e
+          cargo audit --file api/Cargo.lock --json > rust-audit.json
+          result=$?
+          set -e
+          if [ "$result" -gt 1 ]; then exit "$result"; fi
+          python3 scripts/check-rust-audit.py rust-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rust-advisory-report
+          path: rust-audit.json
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -r tests/requirements.txt
+      - run: npm ci --prefix web
+      - run: npx --prefix web playwright install --with-deps chromium
+      - name: Build and start isolated services
+        shell: bash
+        run: |
+          sh scripts/configure.sh
+          chmod 755 tests
+          chmod 644 tests/GeoIP2-Country-Test.mmdb
+          docker compose -p luma-test -f compose.yaml -f compose.test.yaml build
+          docker compose -p luma-test -f compose.yaml -f compose.test.yaml up -d postgres redis
+          export TEST_TRUSTED_PROXIES=$(docker network inspect luma-test_default --format '{{(index .IPAM.Config 0).Subnet}}')
+          docker compose -p luma-test -f compose.yaml -f compose.test.yaml up -d --no-build --wait
+          umask 077
+          mkdir -p .data
+          docker compose -p luma-test -f compose.yaml -f compose.test.yaml exec -T api cat /data/setup-key > .data/test-setup-key
+      - run: python3 scripts/api-spec.py --check
+      - run: sh scripts/test-api.sh
+      - run: npx playwright test
+        working-directory: web
+      # Do not publish Playwright traces or account fixtures: they contain test secrets.
+      - name: Stop only disposable CI services
+        if: always()
+        run: docker compose -p luma-test -f compose.yaml -f compose.test.yaml down --volumes --remove-orphans

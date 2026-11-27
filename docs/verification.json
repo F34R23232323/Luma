@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-27",
+  "platform": "Linux x86-64",
+  "tests": {
+    "rust": 13,
+    "api_worker_setup_retention": 119,
+    "storage_lifecycle": 1,
+    "chromium_workflows": 33,
+    "total": 166
+  },
+  "typecheck": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "openapi": {
+    "operations": 168,
+    "schemas": 71
+  },
+  "main_upgrade": {
+    "migrations": 21,
+    "images_preserved": 12,
+    "fresh_restore_verified": true
+  },
+  "visual": {
+    "errors": [],
+    "overflow": false
+  },
+  "api_image": "sha256:c8c034f3de83e9cecc98d47beac98aa513ce35fe9514b67df82c80dd7fa25e9f",
+  "web_image": "sha256:c3c936b707032f68e645e55fdd615e7ca18281cea08e25e9cdc0880ab2297715",
+  "dependencies": "dependency-audit.json",
+  "manual_checks": "TESTING.md"
+}

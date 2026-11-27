@@ -1,0 +1,12 @@
+# Lower these budgets for small machines. Hard safety ceilings cannot be raised.
+[processing]
+input_pixels = 24000000
+output_pixels = 16000000
+animation_pixels = 48000000
+max_frames = 100
+output_bytes = 41943040
+timeout_seconds = 20
+concurrency = 2
+upload_concurrency = 4
+cache_bytes = 536870912
+cache_days = 7
