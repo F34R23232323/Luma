@@ -46,6 +46,10 @@ The child process receives validated limits through its environment. A timed-out
 
 ## Editor and versions
 
+The dedicated **Image editor** workspace tab applies soft blur, pixelation, motion blur or solid cover to rectangular or elliptical regions. For new regions, **Intensity** controls effect strength with full coverage, rather than opacity: 100% uses eight times the selected size, while lower settings provide finer control. Pixelation averages the pixels in each block; motion blur averages neighbouring pixels horizontally. Preview, download and upload use the same renderer. Solid cover stays fully opaque regardless of intensity.
+
+Existing browser projects and JSON backups keep their previous effect settings. Changing a region's size, intensity or effect upgrades that region to the stronger controls; simply moving or resizing the region preserves its previous effect. Project backups include original pixels, and blur/pixelation/motion remain visual effects rather than secure redaction. Use solid cover to conceal sensitive pixels in a new flattened export.
+
 The browser editor supports crop ratios, resize/rotate/flips, brushes, arrows/lines/shapes, text, highlights, blur/pixelation regions, opaque redaction, watermarks and colour adjustments. Layers can be hidden, reordered or deleted. Undo/redo stores up to 50 operation states, with 100 layers and a 16 MP canvas ceiling. Before/after shows the unchanged original.
 
 Blur and pixelation are visual effects. Use opaque permanent redaction for sensitive pixels. PNG/JPG/WebP export flattens visible layers into pixels and removes retained camera metadata. Hiding a redaction layer excludes it from export. The original remains in the library and is still available to viewers who have access to it.

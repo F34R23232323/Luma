@@ -11,6 +11,8 @@ export type Region = {
   height: number;
   size: number;
   intensity: number;
+  // Absent in older projects, where intensity controlled opacity.
+  intensityMode?: 'strength';
   color: string;
 };
 export type Project = {
@@ -22,6 +24,147 @@ export type Project = {
   updated: number;
 };
 export const MAX_SOURCE = 20 * 1024 * 1024;
+
+function effectSize(size: number, intensity: number) {
+  return Math.max(1, size * 8 * (intensity / 100) ** 2);
+}
+
+function pixelBlocks(
+  ctx: CanvasRenderingContext2D,
+  patch: HTMLCanvasElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  // Average every pixel in each block. Browser drawImage downsampling can use
+  // different sampling on GPU and CPU canvases, exposing detail in exports.
+  const source = ctx.getImageData(x, y, w, h).data;
+  const pc = patch.getContext('2d')!;
+  const output = pc.createImageData(patch.width, patch.height);
+  for (let by = 0; by < patch.height; by++) {
+    const top = Math.floor((by * h) / patch.height),
+      bottom = Math.floor(((by + 1) * h) / patch.height);
+    for (let bx = 0; bx < patch.width; bx++) {
+      const left = Math.floor((bx * w) / patch.width),
+        right = Math.floor(((bx + 1) * w) / patch.width);
+      let red = 0,
+        green = 0,
+        blue = 0,
+        alpha = 0;
+      for (let py = top; py < bottom; py++) {
+        for (let px = left; px < right; px++) {
+          const i = (py * w + px) * 4,
+            a = source[i + 3];
+          red += source[i] * a;
+          green += source[i + 1] * a;
+          blue += source[i + 2] * a;
+          alpha += a;
+        }
+      }
+      const i = (by * patch.width + bx) * 4;
+      if (alpha) {
+        output.data[i] = Math.round(red / alpha);
+        output.data[i + 1] = Math.round(green / alpha);
+        output.data[i + 2] = Math.round(blue / alpha);
+        output.data[i + 3] = Math.round(alpha / ((right - left) * (bottom - top)));
+      }
+    }
+  }
+  pc.putImageData(output, 0, 0);
+}
+
+// Work at a smaller resolution for large radii, keeping filtering bounded even
+// on large images. Extend edge pixels so transparent filter padding cannot let
+// the original show through around the image edges.
+function strongBlur(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+  motion: boolean
+) {
+  const scale = Math.max(1, radius / 16);
+  const pad = Math.ceil(radius * 3);
+  const sx = Math.max(0, x - pad),
+    sy = Math.max(0, y - pad);
+  const sw = Math.min(ctx.canvas.width, x + w + pad) - sx;
+  const sh = Math.min(ctx.canvas.height, y + h + pad) - sy;
+  const pw = Math.max(1, Math.ceil(sw / scale));
+  const ph = Math.max(1, Math.ceil(sh / scale));
+  const border = Math.ceil(pad / scale) + 2;
+  const patch = document.createElement('canvas');
+  patch.width = pw + border * 2;
+  patch.height = ph + border * 2;
+  const pc = patch.getContext('2d', { willReadFrequently: true })!;
+  const centre = document.createElement('canvas');
+  centre.width = pw;
+  centre.height = ph;
+  if (pw === sw && ph === sh)
+    centre.getContext('2d')!.putImageData(ctx.getImageData(sx, sy, sw, sh), 0, 0);
+  else pixelBlocks(ctx, centre, sx, sy, sw, sh);
+  // Nine slices cover the centre, sides and corners with clamped source pixels.
+  const columns = [
+    [0, pw, border, pw],
+    [0, 1, 0, border],
+    [pw - 1, 1, border + pw, border]
+  ];
+  const rows = [
+    [0, ph, border, ph],
+    [0, 1, 0, border],
+    [ph - 1, 1, border + ph, border]
+  ];
+  for (const [ix, iw, ox, ow] of columns)
+    for (const [iy, ih, oy, oh] of rows) pc.drawImage(centre, ix, iy, iw, ih, ox, oy, ow, oh);
+  centre.width = 0;
+  const filtered = document.createElement('canvas');
+  filtered.width = patch.width;
+  filtered.height = patch.height;
+  const fc = filtered.getContext('2d', { willReadFrequently: true })!;
+  if (motion) {
+    // A dense sliding average avoids repeated translucent copies, which can
+    // preserve readable ghosts and accumulate colour/alpha rounding errors.
+    const reach = Math.max(1, Math.round((radius * pw) / sw)),
+      samples = reach * 2 + 1;
+    const source = pc.getImageData(0, 0, patch.width, patch.height).data;
+    const output = fc.createImageData(patch.width, patch.height);
+    for (let py = 0; py < patch.height; py++) {
+      let red = 0,
+        green = 0,
+        blue = 0,
+        alpha = 0;
+      const add = (px: number, sign: number) => {
+        const i = (py * patch.width + Math.max(0, Math.min(patch.width - 1, px))) * 4;
+        const a = source[i + 3] * sign;
+        red += source[i] * a;
+        green += source[i + 1] * a;
+        blue += source[i + 2] * a;
+        alpha += a;
+      };
+      for (let px = -reach; px <= reach; px++) add(px, 1);
+      for (let px = 0; px < patch.width; px++) {
+        const i = (py * patch.width + px) * 4;
+        if (alpha) {
+          output.data[i] = Math.round(red / alpha);
+          output.data[i + 1] = Math.round(green / alpha);
+          output.data[i + 2] = Math.round(blue / alpha);
+          output.data[i + 3] = Math.round(alpha / samples);
+        }
+        add(px - reach, -1);
+        add(px + reach + 1, 1);
+      }
+    }
+    fc.putImageData(output, 0, 0);
+  } else {
+    fc.filter = `blur(${radius / scale}px)`;
+    fc.drawImage(patch, 0, 0);
+  }
+  ctx.clearRect(x, y, w, h);
+  ctx.drawImage(filtered, border, border, pw, ph, sx, sy, sw, sh);
+  patch.width = filtered.width = 0;
+}
 
 export async function decode(source: Blob): Promise<HTMLImageElement> {
   if (source.size > MAX_SOURCE) throw new Error('Choose an image smaller than 20 MB.');
@@ -48,7 +191,9 @@ export async function decode(source: Blob): Promise<HTMLImageElement> {
 export function drawStudio(canvas: HTMLCanvasElement, image: HTMLImageElement, regions: Region[]) {
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
-  const ctx = canvas.getContext('2d')!;
+  // Pixelation reads source pixels; use the same rasterization path in previews
+  // and exports instead of switching after the first readback.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(image, 0, 0);
   for (const r of regions) {
     const x = Math.max(0, Math.floor(r.x)),
@@ -61,10 +206,14 @@ export function drawStudio(canvas: HTMLCanvasElement, image: HTMLImageElement, r
     if (r.shape === 'ellipse') ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
     else ctx.rect(x, y, w, h);
     ctx.clip();
-    ctx.globalAlpha = r.kind === 'solid' ? 1 : r.intensity / 100;
+    const strength = r.intensityMode === 'strength';
+    const size = strength ? effectSize(r.size, r.intensity) : r.size;
+    ctx.globalAlpha = r.kind === 'solid' || strength ? 1 : r.intensity / 100;
     if (r.kind === 'solid') {
       ctx.fillStyle = r.color;
       ctx.fillRect(x, y, w, h);
+    } else if (strength && (r.kind === 'blur' || r.kind === 'motion')) {
+      strongBlur(ctx, x, y, w, h, size, r.kind === 'motion');
     } else {
       // Only allocate the selected region plus blur padding, not a full image per layer.
       const pad = Math.ceil(r.size * 3);
@@ -74,9 +223,11 @@ export function drawStudio(canvas: HTMLCanvasElement, image: HTMLImageElement, r
         sh = Math.min(canvas.height - sy, h + pad * 2);
       const patch = document.createElement('canvas');
       if (r.kind === 'pixelate') {
-        patch.width = Math.max(1, Math.ceil(w / r.size));
-        patch.height = Math.max(1, Math.ceil(h / r.size));
-        patch.getContext('2d')!.drawImage(canvas, x, y, w, h, 0, 0, patch.width, patch.height);
+        patch.width = Math.max(1, Math.ceil(w / size));
+        patch.height = Math.max(1, Math.ceil(h / size));
+        if (strength) pixelBlocks(ctx, patch, x, y, w, h);
+        else patch.getContext('2d')!.drawImage(canvas, x, y, w, h, 0, 0, patch.width, patch.height);
+        if (strength) ctx.clearRect(x, y, w, h);
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(patch, 0, 0, patch.width, patch.height, x, y, w, h);
       } else {
@@ -198,6 +349,7 @@ export async function importProject(file: File): Promise<Project> {
       !r ||
       !['blur', 'pixelate', 'motion', 'solid'].includes(r.kind) ||
       !['rectangle', 'ellipse'].includes(r.shape) ||
+      (r.intensityMode !== undefined && r.intensityMode !== 'strength') ||
       typeof r.id !== 'string' ||
       !/^#[0-9a-f]{6}$/i.test(r.color) ||
       !['x', 'y', 'width', 'height', 'size', 'intensity'].every((k) => Number.isFinite(r[k])) ||

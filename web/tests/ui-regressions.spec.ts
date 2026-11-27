@@ -195,18 +195,21 @@ async function navigate(page: Page, name: string) {
     .click();
 }
 
-async function studioImage(page: Page) {
-  const png = await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 320;
-    canvas.height = 200;
-    const ctx = canvas.getContext('2d')!;
-    for (let x = 0; x < 320; x += 4) {
-      ctx.fillStyle = x % 8 === 0 ? '#ffffff' : '#222222';
-      ctx.fillRect(x, 0, 4, 200);
-    }
-    return canvas.toDataURL().split(',')[1];
-  });
+async function studioImage(page: Page, stripeWidth = 4, width = 320, height = 200) {
+  const png = await page.evaluate(
+    ({ stripeWidth, width, height }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d')!;
+      for (let x = 0; x < width; x += stripeWidth) {
+        ctx.fillStyle = x % (stripeWidth * 2) === 0 ? '#ffffff' : '#222222';
+        ctx.fillRect(x, 0, stripeWidth, height);
+      }
+      return canvas.toDataURL().split(',')[1];
+    },
+    { stripeWidth, width, height }
+  );
   await page.getByLabel('Open image file', { exact: true }).setInputFiles({
     name: 'stripes.png',
     mimeType: 'image/png',
@@ -214,6 +217,98 @@ async function studioImage(page: Page) {
   });
   await expect(page.getByLabel('Image editing canvas', { exact: true })).toBeVisible();
 }
+
+test('image studio intensity removes detail in every effect and exports the same pixels', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await navigate(page, 'Image editor');
+  await studioImage(page, 32);
+  const canvas = page.getByLabel('Image editing canvas', { exact: true });
+  const pixels = () =>
+    canvas.evaluate((el: HTMLCanvasElement) =>
+      Array.from(el.getContext('2d')!.getImageData(0, 100, 320, 1).data)
+    );
+  // Chromium can switch canvas rasterization after repeated readback, differing
+  // by a rounding level between CPU and GPU filtering.
+  const expectSamePixels = (actual: number[], expected: number[]) =>
+    expect(
+      Math.max(...actual.map((value, i) => Math.abs(value - expected[i])))
+    ).toBeLessThanOrEqual(2);
+  // Compare neighbouring stripe centres; a smooth overall colour gradient is
+  // expected after a wide blur and is not surviving stripe detail.
+  const contrast = (data: number[]) =>
+    Math.max(...[80, 112, 144, 176, 208].map((x) => Math.abs(data[x * 4] - data[(x + 32) * 4])));
+  await page.getByRole('button', { name: 'Apply to whole image', exact: true }).click();
+  for (const effect of ['Soft blur', 'Pixelate', 'Motion blur']) {
+    await page.getByRole('button', { name: effect, exact: true }).click();
+    const intensity = page.getByRole('slider', { name: /Intensity/ });
+    await intensity.fill('25');
+    const low = await pixels();
+    await intensity.fill('100');
+    const high = await pixels();
+    expect(contrast(high), effect).toBeLessThan(contrast(low) / 3);
+    expect(high.filter((_, i) => i % 4 === 3).every((alpha) => alpha === 255)).toBe(true);
+    if (effect === 'Soft blur') {
+      // Full intensity must not retain sharp original stripes at image edges.
+      expect(Math.abs(high[31 * 4] - high[32 * 4])).toBeLessThan(5);
+    }
+    await page.getByRole('button', { name: 'Original', exact: true }).click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download image', exact: true }).click();
+    const stream = await (await downloading).createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream!) chunks.push(chunk);
+    const exported = await page.evaluate(async (base64) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${base64}`;
+      await image.decode();
+      const out = document.createElement('canvas');
+      out.width = image.width;
+      out.height = image.height;
+      const ctx = out.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      return Array.from(ctx.getImageData(0, 100, 320, 1).data);
+    }, Buffer.concat(chunks).toString('base64'));
+    expectSamePixels(exported, high);
+    await page.getByRole('button', { name: 'Original', exact: true }).click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    expectSamePixels(await pixels(), low);
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    expectSamePixels(await pixels(), high);
+    await page.getByRole('button', { name: 'Select region 1', exact: true }).click();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('maximum intensity handles a near-limit image and respects ellipse boundaries', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await navigate(page, 'Image editor');
+  await studioImage(page, 32, 4096, 3906);
+  const canvas = page.getByLabel('Image editing canvas', { exact: true });
+  const sample = () =>
+    canvas.evaluate((el: HTMLCanvasElement) => {
+      const ctx = el.getContext('2d')!;
+      return {
+        corner: Array.from(ctx.getImageData(0, 0, 1, 1).data),
+        centre: Array.from(ctx.getImageData(2048, 1953, 1, 1).data)
+      };
+    });
+  const original = await sample();
+  await page.getByLabel('Region shape', { exact: true }).selectOption('ellipse');
+  await page.getByRole('slider', { name: /Blur size/ }).fill('100');
+  await page.getByRole('button', { name: 'Apply to whole image', exact: true }).click();
+  for (const effect of ['Soft blur', 'Pixelate', 'Motion blur']) {
+    await page.getByRole('button', { name: effect, exact: true }).click();
+    const result = await sample();
+    expect(result.corner).toEqual(original.corner);
+    expect(result.centre).not.toEqual(original.centre);
+    expect(result.centre[3]).toBe(255);
+  }
+  expect(errors).toEqual([]);
+});
 
 test('image studio edits pixels, preserves regions across tabs, and resumes saved projects', async ({
   page
@@ -396,6 +491,9 @@ test('image studio project backup round trips and invalid imports preserve the c
   const project = JSON.parse(backup.toString());
   expect(project.source).toMatch(/^data:image\/png;base64,/);
   expect(project.regions[0].kind).toBe('pixelate');
+  expect(project.regions[0].intensityMode).toBe('strength');
+  const canvas = page.getByLabel('Image editing canvas', { exact: true });
+  const edited = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
   await page.getByRole('button', { name: 'Save project', exact: true }).click();
   await expect(page.getByText('Saved in this browser', { exact: true })).toBeVisible();
   await page.reload();
@@ -404,6 +502,7 @@ test('image studio project backup round trips and invalid imports preserve the c
     .getByLabel('Open project file', { exact: true })
     .setInputFiles({ name: 'stripes.luma.json', mimeType: 'application/json', buffer: backup });
   await expect(page.getByRole('button', { name: 'Select region 1', exact: true })).toBeVisible();
+  expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).toBe(edited);
   await page.getByLabel('Open project file', { exact: true }).setInputFiles({
     name: 'invalid.json',
     mimeType: 'application/json',
@@ -411,6 +510,21 @@ test('image studio project backup round trips and invalid imports preserve the c
   });
   await expect(page.getByRole('alert')).toContainText('not a supported Luma project');
   await expect(page.getByRole('button', { name: 'Select region 1', exact: true })).toBeVisible();
+  // Backups from before strength-based intensity remain readable and retain
+  // their old appearance until the user explicitly changes an effect control.
+  delete project.regions[0].intensityMode;
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.getByLabel('Open project file', { exact: true }).setInputFiles({
+    name: 'legacy.luma.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(project))
+  });
+  await page.getByRole('button', { name: 'Select region 1', exact: true }).click();
+  await expect(page.getByText(/This saved region uses the older effect/)).toBeVisible();
+  const legacy = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  await page.getByRole('slider', { name: /Intensity/ }).fill('99');
+  await expect(page.getByText(/This saved region uses the older effect/)).toHaveCount(0);
+  expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).not.toBe(legacy);
   expect(errors).toEqual([]);
 });
 

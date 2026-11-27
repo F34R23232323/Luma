@@ -321,6 +321,7 @@
         height: 0,
         size,
         intensity,
+        intensityMode: 'strength',
         color
       };
     }
@@ -360,6 +361,8 @@
   function update(patch: Partial<Region>) {
     if (!selectedRegion || busy) return;
     const r = { ...selectedRegion, ...patch };
+    if (patch.intensity !== undefined || patch.size !== undefined || patch.kind !== undefined)
+      r.intensityMode = 'strength';
     if (
       !['x', 'y', 'width', 'height', 'size', 'intensity'].every((k) =>
         Number.isFinite(r[k as keyof Region])
@@ -683,7 +686,12 @@
               bind:value={intensity}
               onchange={() => update({ intensity })}
             />
-          </label>{:else}<label>
+          </label>
+          <p class="control-hint">
+            {selectedRegion && !selectedRegion.intensityMode
+              ? 'This saved region uses the older effect. Adjust intensity or size to apply stronger effects.'
+              : 'Intensity scales the effect size up to 8× to remove more detail. 100% applies the strongest effect.'}
+          </p>{:else}<label>
             Cover color<input type="color" bind:value={color} onchange={() => update({ color })} />
           </label>{/if}
         {#if selectedRegion}<div class="geometry">
@@ -748,6 +756,7 @@
                 height: image!.naturalHeight,
                 size,
                 intensity,
+                intensityMode: 'strength',
                 color
               };
               commit([...regions, r]);

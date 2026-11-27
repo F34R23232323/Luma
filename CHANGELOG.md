@@ -6,6 +6,7 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Fixed
 
+- Image editor intensity now increases blur, pixelation and motion strength instead of fading the effect over the original. Maximum intensity applies up to eight times the selected size, with averaged pixel blocks, smoother motion and consistent previews/exports. Existing saved regions retain their appearance until an effect control is changed.
 - Formatted the image URL and GIF regression code so API/worker Docker builds pass the Rust formatting gate.
 
 ### Added

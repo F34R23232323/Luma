@@ -1,5 +1,13 @@
 # Verification record
 
+## Image editor intensity — 2026-11-27 (Windows)
+
+The isolated Chrome UI suite passed all 12 tests after the intensity change, including a new pixel-detail regression for soft blur, pixelation and motion blur. A separate additional test passed on a 4096 × 3906 synthetic image (just under 16 MP), exercising all three effects at maximum size/intensity and verifying that ellipse corners remain untouched.
+
+The checks cover reduced detail at 100% versus 25%, opaque image-edge coverage, exported PNG pixels matching the preview within two channel levels of canvas rounding even when viewing the original, undo/redo, project backup round trips, legacy project compatibility, uploads and the 390px layout. `npm run check` passed with zero errors/warnings; `npm run build` passed with the existing large-client-chunk advisory. Desktop/mobile editor documentation screenshots were refreshed from synthetic fixtures and visually inspected.
+
+These tests use mocked API responses and local Chrome, not live storage, backend integrations, other browsers or deployment. Preview servers were managed separately because Playwright's automatic server lifecycle stalled on Windows.
+
 ## Docker formatting fix — 2026-11-27 (Windows)
 
 Reproduced the Docker build's formatting failure locally in `api/src/media.rs` and `api/src/processing.rs`, then applied `cargo fmt --manifest-path api/Cargo.toml --all`. The matching `cargo fmt --manifest-path api/Cargo.toml --all -- --check` passes after formatting. This changes layout only and retains the Docker formatting gate and committed dependency versions.
