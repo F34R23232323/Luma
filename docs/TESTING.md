@@ -127,3 +127,7 @@ These remaining checks require external credentials/services, native clients, ha
 ## Delivered source
 
 `python3 scripts/package-source.py /absolute/path/luma-source.zip` exports the complete source, lockfiles, migrations, configuration examples, tests, CI and documentation. It excludes local credentials, runtime dependencies, media, backups and browser traces. The delivered archive was CRC-checked and searched for the generated workspace/test passwords; none were included. Private pre-upgrade and post-upgrade backups remain in the ignored `.data` directory of this workspace.
+
+## Dashboard destination regression — 2026-11-27 (Windows)
+
+`npm run check` passed with zero errors/warnings. The new isolated Chrome regression passed: saved folder/path defaults are ignored by dashboard URL imports, and uploads opened inside a folder retain that destination. API responses are mocked; live deployment is not verified.

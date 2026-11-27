@@ -165,7 +165,8 @@
       .catch((e) => (error = e.message));
     api<Options>('/uploads/defaults')
       .then((value) => {
-        options = { ...value, folder: defaultFolder || value.folder };
+        // Destinations are chosen for this upload, never restored from old defaults.
+        options = { ...value, folder: defaultFolder || null, relative_path: '' };
         tags = value.tags.join(', ');
         ready = true;
       })
@@ -546,7 +547,7 @@
         bind:value={options.folder}
         disabled={running}
       >
-        <option value={null}>Library root</option>{#each folders as f}<option value={f.id}>
+        <option value={null}>No folder · library root</option>{#each folders as f}<option value={f.id}>
             {f.name}
           </option>{/each}
       </select>

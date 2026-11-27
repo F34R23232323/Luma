@@ -679,3 +679,59 @@ for (const width of [1440, 390]) {
     expect(errors).toEqual([]);
   });
 }
+
+const uploadDefaults = {
+  folder: 'folder',
+  collection: null,
+  visibility: 'private',
+  tags: [],
+  filename_pattern: '{name}',
+  format: 'original',
+  quality: 90,
+  expires_hours: null,
+  duplicates: 'keep',
+  relative_path: 'Screenshots',
+  retain_metadata: false,
+  use_folder_defaults: true
+};
+
+async function mockUploads(page: Page) {
+  await page.route('**/api/v1/uploads/defaults', (route) =>
+    route.fulfill({ json: uploadDefaults })
+  );
+  await page.route('**/api/v1/uploads', (route) => route.fulfill({ json: [] }));
+}
+
+test('dashboard uploads ignore saved destinations and explicit folder uploads keep theirs', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await mockUploads(page);
+  await navigate(page, 'Dashboard');
+  await page.keyboard.press('u');
+  const dialog = page.getByRole('dialog', { name: 'Add to your library' });
+  await expect(dialog.getByRole('combobox', { name: 'Destination folder' })).toHaveText(
+    'No folder · library root'
+  );
+  await dialog.getByText('Import from a URL', { exact: false }).click();
+  await dialog
+    .getByRole('textbox', { name: 'Remote image URL' })
+    .fill('https://example.test/image.png');
+  await page.route('**/api/v1/uploads/remote', (route) =>
+    route.fulfill({ json: { url: '/i/test.png' } })
+  );
+  const request = page.waitForRequest('**/api/v1/uploads/remote');
+  await dialog.getByRole('button', { name: 'Import image', exact: true }).click();
+  expect((await request).postDataJSON().options).toMatchObject({ folder: null, relative_path: '' });
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /A folder with a long descriptive name/ })
+    .click();
+  await page.keyboard.press('u');
+  await expect(dialog.getByRole('combobox', { name: 'Destination folder' })).toHaveText(
+    'A folder with a long descriptive name'
+  );
+  expect(errors).toEqual([]);
+});

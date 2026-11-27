@@ -1750,7 +1750,7 @@
     {folders}
     {collections}
     {maxUploadMB}
-    defaultFolder={folder}
+    defaultFolder={page === 'library' ? folder : ''}
     initialFiles={uploadFiles}
     close={() => (uploading = false)}
     done={refresh}

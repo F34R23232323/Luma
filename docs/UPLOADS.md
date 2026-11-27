@@ -14,6 +14,8 @@ Limits: 20 MB per input, ten pending uploads per account, 1 GiB total reserved i
 
 ## Defaults and imports
 
+The dashboard upload dialog starts at **No folder · library root**. It ignores saved destination folders and relative paths; opening Upload inside a library folder selects that folder explicitly. Processing and privacy defaults still load. Choosing a folder/directory or ZIP deliberately preserves its structure. API clients that omit options continue to use their saved defaults.
+
 `GET/PUT /api/v1/uploads/defaults` manages folder, collection, visibility, automatic tags, filename pattern, output format, JPEG quality, expiration and duplicate policy. `keep` creates another logical entry; `skip` returns the existing image and its existing permissions and metadata; `reject` returns 409. Duplicate detection uses the normalized content hash within one account. JPEG quality does not imply lossy WebP support; WebP output is lossless.
 
 `POST /api/v1/uploads/remote` accepts `url` and optional `options`. Only HTTP(S), ports 80/443 and globally routable IPs are accepted. Every redirect repeats DNS/address validation; DNS results are pinned to the connection. Internal, loopback, link-local, mapped, transition and documentation addresses are rejected. Credentials, fragments, non-HTTP schemes and proxy inheritance are rejected/disabled. Remote content is streamed under the same size bound. Deployment egress must permit direct public requests; the development environment blocked the positive public fetch check, so that check remains outstanding.
