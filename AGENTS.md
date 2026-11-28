@@ -12,6 +12,7 @@ Read the current source before changing behavior. `docs/FEATURES.md` describes f
 | --- | --- |
 | `web/src/routes/+page.svelte` | Auth/setup and workspace navigation; many pages are stateful panels at `/`, not separate URL routes |
 | `web/src/lib/` | Library, viewer, editors, uploads, ShareX, analytics, sharing, admin, themes and reusable UI |
+| `web/src/lib/Compressor.svelte`, `compression*.ts` | Browser-local bulk compression, Discord presets, bounded worker, GIF/APNG encoders and ZIP downloads; see `docs/COMPRESSOR.md` |
 | `web/src/routes/` | Public viewer, albums, Explore, guest/request uploads, account actions, API explorer and status pages |
 | `web/src/hooks.server.ts`, `web/src/lib/proxy.server.ts` | Host checks, frontend-to-API streaming proxy and response boundaries |
 | `web/static/` | Default logo/favicon, offline shell, manifest and downloadable SDKs |

@@ -13,6 +13,7 @@
   import Upload from '#lib/Upload.svelte';
   import { pastedImages } from '#lib/clipboard.ts';
   import ImageStudio from '#lib/ImageStudio.svelte';
+  import Compressor from '#lib/Compressor.svelte';
   import Viewer from '#lib/Viewer.svelte';
   import Profiles from '#lib/Profiles.svelte';
   import Dashboard from '#lib/Dashboard.svelte';
@@ -233,6 +234,7 @@
     ['dashboard', 'dashboard', 'Dashboard'],
     ['library', 'grid', 'Unfiled images'],
     ['editor', 'blur', 'Image editor'],
+    ['compressor', 'minimize', 'Compressor'],
     ['favorites', 'star', 'Favorites'],
     ['folders', 'folder', 'Folders'],
     ['collections', 'collections', 'Collections'],
@@ -681,7 +683,13 @@
     }
   }
   function paste(e: ClipboardEvent) {
-    if (page === 'editor' || uploading || document.querySelector('[role="dialog"]')) return;
+    if (
+      page === 'editor' ||
+      page === 'compressor' ||
+      uploading ||
+      document.querySelector('[role="dialog"]')
+    )
+      return;
     if (!user || !can('upload')) return;
     const files = pastedImages(e);
     if (files.length) {
@@ -695,7 +703,7 @@
     e.preventDefault();
     dragDepth = 0;
     dropActive = false;
-    if (page === 'editor') return;
+    if (page === 'editor' || page === 'compressor') return;
     if (!user || !can('upload') || uploading) return;
     uploadFiles = Array.from(e.dataTransfer.files);
     uploading = true;
@@ -712,7 +720,7 @@
   onkeydown={keys}
   onpaste={paste}
   ondragenter={(e) => {
-    if (page === 'editor') return;
+    if (page === 'editor' || page === 'compressor') return;
     if (e.dataTransfer?.types.includes('Files') && user && !uploading) {
       e.preventDefault();
       dragDepth++;
@@ -883,6 +891,7 @@
                 dashboard: 'Dashboard',
                 library: 'Unfiled images',
                 editor: 'Image editor',
+                compressor: 'Compressor',
                 favorites: 'Favorites',
                 folders: 'Folders',
                 collections: 'Collections',
@@ -935,6 +944,9 @@
       <main class="main-content" class:gallery-page={isGallery}>
         {#if can('library')}
           {#key user.id}
+            <div hidden={page !== 'compressor'}>
+              <Compressor active={page === 'compressor' && !uploading} />
+            </div>
             <div hidden={page !== 'editor'}>
               <ImageStudio
                 owner={user.id}

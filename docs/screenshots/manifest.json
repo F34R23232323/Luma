@@ -7,6 +7,18 @@
   },
   "captures": [
     {
+      "file": "compressor.png",
+      "title": "Browser-local image and GIF compressor",
+      "generated": "2026-11-28",
+      "viewport": "1440×1000"
+    },
+    {
+      "file": "mobile-compressor.png",
+      "title": "Mobile image and GIF compressor",
+      "generated": "2026-11-28",
+      "viewport": "390×844"
+    },
+    {
       "file": "library.png",
       "title": "Image library"
     },

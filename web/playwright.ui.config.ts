@@ -3,7 +3,7 @@ import base from './playwright.config';
 
 export default defineConfig({
   ...base,
-  testMatch: 'ui-regressions.spec.ts',
+  testMatch: ['ui-regressions.spec.ts', 'compressor-regressions.spec.ts'],
   use: { ...base.use, baseURL: 'http://127.0.0.1:5175', hasTouch: true },
   webServer: [
     { command: 'node tests/ui-preview-server.mjs', port: 18081 },

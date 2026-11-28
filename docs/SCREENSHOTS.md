@@ -23,6 +23,14 @@ Many workspace views are panels at `/`; their preview filenames are not applicat
 
 ## Workspace and organization
 
+### Image and GIF compressor
+
+Added **28 November 2026** using synthetic artwork and real browser-local compression. These previews do not verify live Discord uploads. Desktop capture is 1440 × 1000; mobile is 390 × 844. Set `LUMA_COMPRESSOR_SCREENSHOTS=1` when running `npm --prefix web run test:ui -- compressor-regressions` to regenerate them. [Controls and limitations](COMPRESSOR.md).
+
+| Bulk compression | Mobile compressor |
+| --- | --- |
+| [![Image and GIF compressor](screenshots/compressor.png)](screenshots/compressor.png) | [![Mobile compressor](screenshots/mobile-compressor.png)](screenshots/mobile-compressor.png) |
+
 | Image library | List layout |
 | --- | --- |
 | [![Image library](screenshots/library.png)](screenshots/library.png) | [![List layout](screenshots/library-list.png)](screenshots/library-list.png) |

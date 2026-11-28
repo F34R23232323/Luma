@@ -157,6 +157,7 @@ export interface Stats {
   }[];
 }
 export type Page =
+  | 'compressor'
   | 'editor'
   | 'requests'
   | 'dashboard'

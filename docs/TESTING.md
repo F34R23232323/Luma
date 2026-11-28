@@ -1,5 +1,13 @@
 # Verification record
 
+## Browser-local bulk compressor — 2026-11-28 (Windows)
+
+All **30 isolated Chrome UI regressions passed**, including seven compressor workflows. The seven compressor tests also passed against the **production Node build**, exercising the bundled worker under the application's CSP. They verify real PNG/JPEG/WebP/GIF/APNG bytes, GIF palette/LZW decoding on noisy images, distinct animated frames and timing, exact sticker dimensions, APNG input/output, clip/frame-rate handling, explicit still conversion, transparent padding/JPEG matte, target failures and automatic fitting, ZIP entries/CRC checks, batch persistence between panels, per-file failures/retry/cancellation, 50-file/20-MiB admission, dimension rejection, mobile overflow and an axe scan of the compressor. Compression tests recorded no API writes.
+
+`npm run check` passed with **zero errors/warnings** and `npm run build` passed with the existing large-client-chunk advisory. No dependency or lockfile changed. Final compressor desktop/mobile previews were captured from the production frontend using synthetic artwork and mocked API data and visually inspected. The full documentation tour was extended to include the new panel but was not rerun.
+
+This was a local browser/frontend check, not backend integration, deployment or live Discord acceptance. Animated WebP, non-Chrome browsers and physical mobile devices were not independently verified. The browser tool's input/output/pixel/frame/time limits are documented in [COMPRESSOR.md](COMPRESSOR.md), along with linked Discord requirements and the conservative avatar target. Rust/API behavior was unchanged and its tests were not rerun. Local Node was 22.16.0; CI uses Node 24. Because sandboxed loopback connections failed, isolated fixture/dev/production servers ran outside the sandbox on 28082/5176/5177; no production service or data was used.
+
 ## Gallery loading and unfiled library — 2026-11-28 (Windows)
 
 All 23 isolated Chrome UI regressions passed, including three new checks for pending/out-of-order gallery responses, failed loads, and unfiled versus folder/Favorites/Trash/collection queries. One existing GIF test was rerun successfully after concurrent screenshot capture interfered with Playwright's shared trace directory; the focused capture was then rerun with a separate output directory. These tests exercise real Svelte UI with mocked API responses.

@@ -201,6 +201,17 @@ test('capture the public documentation tour with synthetic data', async ({ page,
     await page.mouse.up();
   }
   await shot('image-editor', 'Browser image editor');
+  await nav('Compressor');
+  await page
+    .getByLabel('Choose images to compress')
+    .setInputFiles(
+      media
+        .slice(0, 3)
+        .map((buffer, i) => ({ name: `artwork-${i + 1}.png`, mimeType: 'image/png', buffer }))
+    );
+  await page.getByRole('button', { name: 'Compress all (3)', exact: true }).click();
+  await expect(page.getByText('Within target', { exact: true })).toHaveCount(3);
+  await shot('compressor', 'Browser-local image and GIF compressor');
   await nav('Unfiled images');
   await page.getByRole('button', { name: 'Open Violet horizon', exact: true }).click();
   await shot('viewer', 'Image viewer and transforms');
@@ -249,6 +260,8 @@ test('capture the public documentation tour with synthetic data', async ({ page,
     .setInputFiles({ name: 'violet-horizon.png', mimeType: 'image/png', buffer: media[0] });
   await expect(page.getByLabel('Image editing canvas', { exact: true })).toBeVisible();
   await shot('mobile-editor', 'Mobile image editor');
+  await nav('Compressor');
+  await shot('mobile-compressor', 'Mobile image and GIF compressor');
   await page.setViewportSize({ width: 1440, height: 960 });
   for (const [path, file, title] of [
     ['/explore', 'explore', 'Community Explore'],
@@ -312,7 +325,7 @@ test('capture the public documentation tour with synthetic data', async ({ page,
     ['Workspace and organization', /^(library|dashboard|favorites|folders|collections|bulk|trash)/],
     [
       'Editing, uploads and sharing',
-      /^(image-|viewer|layer-|versions|protected-|uploads|shared-|sharex-)/
+      /^(image-|compressor|viewer|layer-|versions|protected-|uploads|shared-|sharex-)/
     ],
     [
       'Analytics, integrations and administration',

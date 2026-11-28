@@ -15,6 +15,7 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Added
 
+- Browser-local image/GIF compressor with bulk batches, individual/ZIP downloads, measured size targets, Discord emoji/sticker/avatar/banner/attachment presets with linked requirements, adjustable dimensions/quality/palettes/FPS/clips/backgrounds, real animated GIF/APNG exports, progress, cancellation and retry. Files remain on the device; see `docs/COMPRESSOR.md` for browser and size limits.
 - Custom ShareX profile auto-delete durations in hours or days, scoped to future profile-token uploads. Expiry overrides folder expiry defaults and keeps duplicate captures separate so existing images retain their original lifetime.
 - Clipboard buttons in the upload dialog and image editor, keyboard paste into an open upload queue, and browser-permission fallback guidance. Text fields retain normal paste behavior.
 - Public-source project documentation, MIT license, contributor guide and pull request template.
