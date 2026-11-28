@@ -21,7 +21,8 @@ test('capture the public documentation tour with synthetic data', async ({ page,
   await raster.setContent(
     `<style>html,body{margin:0;background:transparent}</style>${readFileSync('static/favicon.svg', 'utf8').replace('<svg', '<svg width="512" height="512"')}`
   );
-  await raster.screenshot({ path: '../docs/assets/logo.png', omitBackground: true });
+  if (process.env.LUMA_DOCS_GALLERY_ONLY !== '1')
+    await raster.screenshot({ path: '../docs/assets/logo.png', omitBackground: true });
   await raster.setViewportSize({ width: 1200, height: 800 });
   const media: Buffer[] = [];
   for (let i = 0; i < images.length; i++) {
@@ -109,6 +110,15 @@ test('capture the public documentation tour with synthetic data', async ({ page,
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await shot('library-filters', 'Search and filters');
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  if (process.env.LUMA_DOCS_GALLERY_ONLY === '1') {
+    await page
+      .getByRole('navigation', { name: 'Folders', exact: true })
+      .getByRole('button', { name: /Screenshots/ })
+      .click();
+    await expect(page.locator('.media-card')).not.toHaveCount(0);
+    await shot('folder-images', 'Images inside a folder');
+    return;
+  }
   await page.getByRole('button', { name: 'Select Violet horizon', exact: true }).click();
   await page.getByRole('button', { name: 'Bulk tools', exact: true }).click();
   await shot('bulk-tools', 'Bulk tools');
@@ -191,7 +201,7 @@ test('capture the public documentation tour with synthetic data', async ({ page,
     await page.mouse.up();
   }
   await shot('image-editor', 'Browser image editor');
-  await nav('All images');
+  await nav('Unfiled images');
   await page.getByRole('button', { name: 'Open Violet horizon', exact: true }).click();
   await shot('viewer', 'Image viewer and transforms');
   await page

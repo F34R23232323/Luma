@@ -6090,7 +6090,7 @@
       "get": {
         "operationId": "media_list",
         "summary": "List",
-        "description": "",
+        "description": "Lists owned images across folders by default. Set unfiled=true to include only images without a folder; folder selects one exact folder. Filters apply before pagination and totals.",
         "tags": [
           "images"
         ],
@@ -6125,6 +6125,14 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          {
+            "name": "unfiled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -6707,6 +6715,14 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          {
+            "name": "unfiled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -11053,6 +11069,9 @@
               }
             ]
           },
+          "unfiled": {
+            "type": "boolean"
+          },
           "collection": {
             "anyOf": [
               {
@@ -11250,6 +11269,16 @@
           "id": {
             "type": "string"
           },
+          "custom_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "owner_id": {
             "type": "string",
             "format": "uuid"
@@ -11420,6 +11449,16 @@
       "media_ImagePatch": {
         "type": "object",
         "properties": {
+          "custom_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "filename": {
             "anyOf": [
               {

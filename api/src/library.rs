@@ -32,6 +32,9 @@ pub fn apply_filters(sql: &mut QueryBuilder<Postgres>, q: &Listing, similar: Opt
     if let Some(id) = q.folder {
         sql.push(" AND i.folder_id=").push_bind(id);
     }
+    if q.unfiled {
+        sql.push(" AND i.folder_id IS NULL");
+    }
     if let Some(id) = q.collection {
         sql.push(" AND EXISTS(SELECT 1 FROM collection_images ci WHERE ci.image_id=i.id AND ci.collection_id=").push_bind(id).push(")");
     }

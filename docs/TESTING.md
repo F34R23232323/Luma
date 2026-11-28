@@ -1,5 +1,13 @@
 # Verification record
 
+## Gallery loading and unfiled library — 2026-11-28 (Windows)
+
+All 23 isolated Chrome UI regressions passed, including three new checks for pending/out-of-order gallery responses, failed loads, and unfiled versus folder/Favorites/Trash/collection queries. One existing GIF test was rerun successfully after concurrent screenshot capture interfered with Playwright's shared trace directory; the focused capture was then rerun with a separate output directory. These tests exercise real Svelte UI with mocked API responses.
+
+`npm run check` passed with zero errors/warnings, `npm run build` passed with the existing large-client-chunk advisory, `cargo fmt --manifest-path api/Cargo.toml --check` passed, and `scripts/api-spec.py --check` passed (168 operations / 71 schemas). Python syntax validation passed for the added ShareX API regression. Regeneration also brought existing custom-slug fields into the API schema. The focused synthetic library/list/filter/folder previews were refreshed and visually inspected.
+
+The new API regression uploads through exported ShareX profiles, checks unfiled totals and pagination, confirms folder membership and cross-folder Favorites, then checks moving to the root and Trash. It was **not run** against a backend: native `cargo test --locked` failed because MSVC `link.exe` is missing, and no Luma test images/deployment were present in Docker. No live ShareX client or deployment is newly verified. Chrome fixtures used API port 28081 because this host rejects the usual 18081, with a separately managed Vite server on 5175.
+
 ## Independent editor size and intensity — 2026-11-27 (Windows)
 
 All 20 isolated Chrome UI tests passed. Pixel checks establish that 25% intensity blends the same fixed-size effect with the original, while changing size changes the blur radius/block grid. They also cover preview/export agreement, premultiplied alpha on transparent images, ellipse boundaries, fully opaque solid covers, a near-16 MP image at the maximum 800 px size, undo/redo, uploads, and round trips of both historical project modes. New-mode rendering uses a fresh working canvas to prevent reused-canvas filter/clip differences between slider updates and exports.

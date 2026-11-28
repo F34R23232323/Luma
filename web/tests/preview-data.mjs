@@ -38,7 +38,7 @@ export const images = [
   size: 420000 + i * 87000,
   width: 1200,
   height: i % 3 === 1 ? 1200 : 800,
-  folder_id: 'folder',
+  folder_id: i % 2 ? 'captures' : i % 4 === 2 ? 'folder' : null,
   visibility: i % 3 === 0 ? 'public' : 'private',
   favorite: i < 3,
   tags: ['design', i % 2 ? 'geometry' : 'landscape'],
@@ -83,12 +83,14 @@ export const folders = [
     name: 'Design studies',
     description: 'Small ideas, carefully collected.',
     parent_id: null,
-    count: 9,
-    size: 8900000,
+    count: images.filter((image) => image.folder_id === 'folder').length,
+    size: images
+      .filter((image) => image.folder_id === 'folder')
+      .reduce((sum, image) => sum + image.size, 0),
     color: '#b7a1ff',
     icon: 'folder',
     pinned: true,
-    cover_image: images[0].id,
+    cover_image: images[2].id,
     created_at: at
   },
   {
@@ -96,8 +98,10 @@ export const folders = [
     name: 'Screenshots',
     description: 'From capture to collection.',
     parent_id: null,
-    count: 0,
-    size: 0,
+    count: images.filter((image) => image.folder_id === 'captures').length,
+    size: images
+      .filter((image) => image.folder_id === 'captures')
+      .reduce((sum, image) => sum + image.size, 0),
     color: '#8dd9be',
     icon: 'folder',
     pinned: false,
@@ -239,12 +243,14 @@ export function responseFor(path, query = new URLSearchParams(), mode = 'workspa
       activity: []
     };
   if (path === '/images') {
-    const list =
+    let list =
       query.get('trash') === 'true'
         ? []
         : query.get('favorite') === 'true'
           ? images.slice(0, 3)
           : images;
+    if (query.get('unfiled') === 'true') list = list.filter((image) => !image.folder_id);
+    if (query.get('folder')) list = list.filter((image) => image.folder_id === query.get('folder'));
     return { images: list, total: list.length };
   }
   if (path === '/analytics')

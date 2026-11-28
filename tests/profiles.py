@@ -38,6 +38,24 @@ class Profiles(unittest.TestCase):
         image=self.upload(config);im=self.call('/api/v1/images/'+image['id']);folders={f['id']:f for f in self.call('/api/v1/folders')};self.assertEqual(folders[im['folder_id']]['parent_id'],work)
         image=self.upload(config,arguments={});self.assertIsNone(self.call('/api/v1/images/'+image['id'])['folder_id'])
         rotated=self.call('/api/v1/profiles/'+profile['id']+'/rotate','POST');self.assertEqual(rotated['sxcu']['Arguments'],config['Arguments']);self.upload(config,status=401)
+    def test_unfiled_listing_keeps_sharex_captures_in_their_folder(self):
+        folder=self.folder('Captures');profile=self.profile(folder_id=folder)
+        capture=self.upload(profile['sxcu']);capture_id=capture['id']
+        loose=self.upload(self.profile()['sxcu'],'unfiled.png');loose_id=loose['id']
+        self.assertEqual(self.call('/api/v1/images/'+capture_id)['folder_id'],folder)
+        root=self.call('/api/v1/images?unfiled=true&limit=1');self.assertEqual(root['total'],1);self.assertEqual([i['id'] for i in root['images']],[loose_id])
+        self.assertEqual(self.call('/api/v1/images?unfiled=true&limit=1&page=1')['images'],[])
+        inside=self.call('/api/v1/images?folder='+folder);self.assertEqual(inside['total'],1);self.assertEqual(inside['images'][0]['id'],capture_id)
+        self.assertEqual(self.call('/api/v1/images')['total'],2)
+        self.call('/api/v1/images/'+capture_id,'PATCH',{'favorite':True})
+        self.assertEqual(self.call('/api/v1/images?favorite=true')['images'][0]['id'],capture_id)
+        self.assertEqual(self.call('/api/v1/images?unfiled=true&favorite=true')['total'],0)
+        self.call('/api/v1/images/'+capture_id,'PATCH',{'clear_folder':True})
+        self.assertEqual(self.call('/api/v1/images?unfiled=true')['total'],2)
+        self.assertEqual(self.call('/api/v1/images?folder='+folder)['total'],0)
+        self.call('/api/v1/images/'+capture_id,'DELETE')
+        self.assertEqual(self.call('/api/v1/images?unfiled=true')['total'],1)
+        self.assertEqual(self.call('/api/v1/images?trash=true')['images'][0]['id'],capture_id)
     def test_03_limits_format_duplicate_and_live_updates(self):
         p=self.profile(max_size=1024,options={'upload':{'format':'jpg','quality':65,'duplicates':'skip'}});r=self.upload(p['sxcu']);self.assertTrue(r['url'].endswith('.jpg'));self.assertEqual(self.upload(p['sxcu'])['id'],r['id']);self.upload(p['sxcu'],data=self.image()+b'0'*2048,status=413)
         folder=self.folder('Changed');self.call('/api/v1/profiles/'+p['id'],'PATCH',{'name':'Updated','folder_id':folder,'visibility':'private','tags':[],'date_routing':'none','options':{'upload':{'format':'webp'}}})

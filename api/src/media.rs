@@ -96,6 +96,7 @@ pub async fn authorize(
 pub struct Listing {
     pub q: String,
     pub folder: Option<Uuid>,
+    pub unfiled: bool,
     pub collection: Option<Uuid>,
     pub favorite: bool,
     pub trash: bool,

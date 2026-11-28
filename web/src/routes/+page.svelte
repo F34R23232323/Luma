@@ -62,13 +62,14 @@
   let booting = $state(true);
   let bootError = $state('');
   let page = $state<Page>('library');
-  let images = $state<Media[]>([]);
-  let total = $state(0);
+  let galleryImages = $state<Media[]>([]);
+  let galleryTotal = $state(0);
+  let resultKey = $state('');
   let folders = $state<Folder[]>([]);
   let collections = $state<Collection[]>([]);
   let stats = $state<Stats | null>(null);
   let shares = $state<Share[]>([]);
-  let loading = $state(false);
+  let fetching = $state(false);
   let search = $state('');
   let searchInput = $state<HTMLInputElement>();
   let folder = $state('');
@@ -100,11 +101,6 @@
   let recentSearches = $state<string[]>([]);
   let suggestions = $state(false);
   let suggestionIndex = $state(-1);
-  const searchSuggestions = $derived(
-    [...new Set([...recentSearches, ...images.flatMap((i) => i.tags)])]
-      .filter((s) => s.toLowerCase().includes(search.toLowerCase()) && s !== search)
-      .slice(0, 6)
-  );
   const currentQuery = $derived({
     q: search,
     sort,
@@ -112,6 +108,7 @@
     visibility,
     source,
     folder: folder || null,
+    unfiled: page === 'library' && !folder && !collection,
     collection: collection || null,
     favorite: page === 'favorites',
     trash: page === 'trash',
@@ -150,6 +147,24 @@
     }
   }
   let pageNumber = $state(0);
+  const galleryQuery = $derived.by(() => {
+    const q = new URLSearchParams({ page: String(pageNumber), limit: '60' });
+    for (const [key, value] of Object.entries(currentQuery)) {
+      if (value !== '' && value !== null && value !== false) q.set(key, String(value));
+    }
+    return q.toString();
+  });
+  const isGallery = $derived(['library', 'favorites', 'trash'].includes(page));
+  const galleryKey = $derived(isGallery && user ? `${user.id}:${galleryQuery}` : '');
+  // Only expose results belonging to the active view, including during the debounce.
+  const images = $derived(resultKey === galleryKey ? galleryImages : []);
+  const total = $derived(resultKey === galleryKey ? galleryTotal : 0);
+  const loading = $derived(fetching || resultKey !== galleryKey);
+  const searchSuggestions = $derived(
+    [...new Set([...recentSearches, ...images.flatMap((i) => i.tags)])]
+      .filter((s) => s.toLowerCase().includes(search.toLowerCase()) && s !== search)
+      .slice(0, 6)
+  );
   let selected = $state<string[]>([]);
   let lastSelected = 0;
   let mobileNav = $state(false);
@@ -216,7 +231,7 @@
   let collectionPicker = $state(false);
   const nav = [
     ['dashboard', 'dashboard', 'Dashboard'],
-    ['library', 'grid', 'All images'],
+    ['library', 'grid', 'Unfiled images'],
     ['editor', 'blur', 'Image editor'],
     ['favorites', 'star', 'Favorites'],
     ['folders', 'folder', 'Folders'],
@@ -232,7 +247,6 @@
       : can(
           key === 'sharex' ? 'upload' : ['shares', 'requests'].includes(key) ? 'share' : 'library'
         ));
-  const isGallery = $derived(['library', 'favorites', 'trash'].includes(page));
   const folderObject = $derived(folders.find((f) => f.id === folder));
   const collectionObject = $derived(collections.find((c) => c.id === collection));
   const heading = $derived(
@@ -307,8 +321,9 @@
       folders = [];
       collections = [];
       stats = null;
-      images = [];
-      total = 0;
+      galleryImages = [];
+      galleryTotal = 0;
+      resultKey = '';
       if (!allowedPage(page)) page = 'settings';
       return;
     }
@@ -325,35 +340,28 @@
   }
   let request = 0;
   async function loadGallery() {
-    if (!user || !can('library')) return;
+    if (!user || !can('library') || !isGallery) return;
     const current = ++request;
-    loading = true;
-    const q = new URLSearchParams({
-      q: search,
-      sort,
-      format: fileFormat,
-      visibility,
-      source,
-      page: String(pageNumber),
-      limit: '60'
-    });
-    for (const [key, value] of Object.entries(advanced)) {
-      if (value !== '' && value !== null && value !== false) q.set(key, String(value));
-    }
-    if (folder) q.set('folder', folder);
-    if (collection) q.set('collection', collection);
-    if (page === 'favorites') q.set('favorite', 'true');
-    if (page === 'trash') q.set('trash', 'true');
+    const key = galleryKey;
+    fetching = true;
     try {
-      const r = await api<{ images: Media[]; total: number }>(`/images?${q}`);
-      if (current === request) {
-        images = r.images;
-        total = r.total;
+      const r = await api<{ images: Media[]; total: number }>(`/images?${galleryQuery}`);
+      if (current === request && key === galleryKey) {
+        galleryImages = r.images;
+        galleryTotal = r.total;
+        resultKey = key;
       }
     } catch (e) {
-      toast((e as Error).message);
+      if (current === request && key === galleryKey) {
+        if (resultKey !== key) {
+          galleryImages = [];
+          galleryTotal = 0;
+          resultKey = key;
+        }
+        toast((e as Error).message);
+      }
     } finally {
-      if (current === request) loading = false;
+      if (current === request) fetching = false;
     }
   }
   onMount(() => {
@@ -387,25 +395,17 @@
     }
   });
   $effect(() => {
-    const dependencies = [
-      search,
-      sort,
-      fileFormat,
-      visibility,
-      source,
-      pageNumber,
-      folder,
-      collection,
-      page,
-      user,
-      JSON.stringify(advanced)
-    ];
-    if (user) {
+    const key = galleryKey;
+    selected = [];
+    if (key) {
       const timer = setTimeout(() => {
-        void dependencies;
         loadGallery();
       }, 250);
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        ++request;
+        fetching = false;
+      };
     }
   });
   $effect(() => {
@@ -665,7 +665,9 @@
     await api('/auth/logout', 'POST');
     user = null;
     stats = null;
-    images = [];
+    galleryImages = [];
+    galleryTotal = 0;
+    resultKey = '';
   }
   async function addCollection(id: string) {
     try {
@@ -765,13 +767,9 @@
             class:active={page === key && !folder && !collection}
             onclick={() => go(key)}
           >
-            <Icon name={icon} size={18} /><span>{label}</span>{#if key === 'library' && stats}<span
-                class="nav-count"
-              >
-                {stats.summary.images}
-              </span>{/if}{#if key === 'favorites' && stats?.summary.favorites}<span
-                class="nav-count"
-              >
+            <Icon name={icon} size={18} /><span>
+              {label}
+            </span>{#if key === 'favorites' && stats?.summary.favorites}<span class="nav-count">
                 {stats.summary.favorites}
               </span>{/if}
           </button>{/each}
@@ -883,7 +881,7 @@
               collectionObject?.name ||
               {
                 dashboard: 'Dashboard',
-                library: 'All images',
+                library: 'Unfiled images',
                 editor: 'Image editor',
                 favorites: 'Favorites',
                 folders: 'Folders',
@@ -975,7 +973,7 @@
                       ? 'Restore an image or let it go. Trash is retained for 30 days.'
                       : folder || collection
                         ? `${total} ${total === 1 ? 'image' : 'images'} in this ${folder ? 'folder' : 'collection'}. Right where they belong.`
-                        : 'Every image, every idea. Beautifully in one place.'}
+                        : 'Images without a folder. Give each idea a home.'}
                 </p>
               </div>
               <div class="heading-actions">
@@ -1057,7 +1055,7 @@
                   ? 'Recently deleted'
                   : folder || collection
                     ? 'Images'
-                    : 'All images'} <span class="count">{total}</span>
+                    : 'Unfiled images'} <span class="count">{total}</span>
               </button>{#if page !== 'trash' && !folder && !collection}<button
                   class:active={page === 'favorites'}
                   onclick={() => go('favorites')}

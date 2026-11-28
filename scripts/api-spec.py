@@ -69,6 +69,7 @@ def extractor(signature,kind):
    if not depth:return signature[start:i]
  raise ValueError('Unclosed type')
 notes={
+ 'media.list':'Lists owned images across folders by default. Set unfiled=true to include only images without a folder; folder selects one exact folder. Filters apply before pagination and totals.',
  'media.upload':'Multipart field file. Profile bearer tokens apply live server-side routing and cannot override it through query parameters. Session or personal upload tokens use upload defaults.',
  'media.update':'Only the owner may change metadata. clear_folder removes membership; restore restores trash. Moderation blocks require a moderator to release.',
  'uploads.chunk':'Raw binary chunk, maximum 1 MiB. Upload-Offset must exactly match the persisted offset. Retry after checking the current session offset.',

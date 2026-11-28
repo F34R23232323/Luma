@@ -4,6 +4,8 @@ These are screenshots of the **real Svelte application**, rendered with fictiona
 
 Desktop: **1440 × 960**. Mobile: **390 × 844**. Capture date: **27 November 2026**.
 
+The library, list and filter previews were refreshed on **28 November 2026** for the Unfiled images view. [Images inside a folder](screenshots/folder-images.png) shows ShareX captures kept in their assigned folder. These four previews use synthetic data at 1440 × 960. To refresh only these views, set `LUMA_DOCS_GALLERY_ONLY=1` when running the screenshot command.
+
 ## Regenerate the tour
 
 From the repository root:

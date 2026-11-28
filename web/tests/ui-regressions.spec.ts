@@ -195,6 +195,132 @@ async function navigate(page: Page, name: string) {
     .click();
 }
 
+test('gallery navigation hides old images throughout loading and ignores late responses', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await page.waitForLoadState('networkidle');
+  let releaseFavorites!: () => void;
+  const favoritesGate = new Promise<void>((resolve) => (releaseFavorites = resolve));
+  let releaseFolder!: () => void;
+  const folderGate = new Promise<void>((resolve) => (releaseFolder = resolve));
+  let favoritesRequested = false;
+  let folderRequested = false;
+  await page.route('**/api/v1/images?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.has('favorite')) {
+      favoritesRequested = true;
+      await favoritesGate;
+      return route.fulfill({ json: { images: [{ ...image, title: 'Late favorite' }], total: 1 } });
+    }
+    if (query.has('folder')) {
+      folderRequested = true;
+      await folderGate;
+      return route.fulfill({ json: { images: [], total: 0 } });
+    }
+    return route.fulfill({ json: { images: [image], total: 1 } });
+  });
+  await navigate(page, 'Favorites');
+  await expect(page.locator('.media-card')).toHaveCount(0);
+  await expect(page.locator('.skeleton-grid')).toBeVisible();
+  await expect.poll(() => favoritesRequested).toBe(true);
+  await page
+    .getByRole('navigation', { name: 'Folders', exact: true })
+    .getByRole('button')
+    .first()
+    .click();
+  await expect.poll(() => folderRequested).toBe(true);
+  const lateResponse = page.waitForResponse((r) => r.url().includes('favorite=true'));
+  releaseFavorites();
+  await lateResponse;
+  await expect(page.locator('.media-card')).toHaveCount(0);
+  await expect(page.locator('.skeleton-grid')).toBeVisible();
+  releaseFolder();
+  await expect(page.locator('.library-empty')).toBeVisible();
+  await expect(page.locator('.media-card')).toHaveCount(0);
+  await navigate(page, 'Unfiled images');
+  await expect(page.getByRole('button', { name: 'Open Blue artwork', exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('unfiled library excludes folder captures while favorites and collections span folders', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await page.waitForLoadState('networkidle');
+  const capture = {
+    ...image,
+    id: 'abcdef123456789012345678',
+    title: 'ShareX capture',
+    source: 'ShareX',
+    folder_id: 'folder',
+    favorite: true
+  };
+  const queries: URLSearchParams[] = [];
+  await page.route('**/api/v1/images?*', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    queries.push(query);
+    const list = query.get('unfiled') === 'true' ? [image] : [capture];
+    return route.fulfill({ json: { images: list, total: list.length } });
+  });
+  await page.route('**/api/v1/collections', (route) =>
+    route.fulfill({
+      json: [{ id: 'collection', name: 'Capture collection', count: 1, size: 1024 }]
+    })
+  );
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Open Blue artwork', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open ShareX capture', exact: true })).toHaveCount(
+    0
+  );
+  expect(queries.at(-1)?.get('unfiled')).toBe('true');
+  await page
+    .getByRole('navigation', { name: 'Folders', exact: true })
+    .getByRole('button')
+    .first()
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Open ShareX capture', exact: true })
+  ).toBeVisible();
+  expect(queries.at(-1)?.get('folder')).toBe('folder');
+  expect(queries.at(-1)?.has('unfiled')).toBe(false);
+  await navigate(page, 'Favorites');
+  await expect.poll(() => queries.at(-1)?.get('favorite')).toBe('true');
+  await expect(
+    page.getByRole('button', { name: 'Open ShareX capture', exact: true })
+  ).toBeVisible();
+  expect(queries.at(-1)?.has('unfiled')).toBe(false);
+  await navigate(page, 'Trash');
+  await expect.poll(() => queries.at(-1)?.get('trash')).toBe('true');
+  expect(queries.at(-1)?.has('unfiled')).toBe(false);
+  await navigate(page, 'Collections');
+  await page
+    .getByRole('button', { name: /Capture collection/ })
+    .first()
+    .click();
+  await expect.poll(() => queries.at(-1)?.get('collection')).toBe('collection');
+  await expect(
+    page.getByRole('button', { name: 'Open ShareX capture', exact: true })
+  ).toBeVisible();
+  expect(queries.at(-1)?.has('unfiled')).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('failed gallery loads do not restore previous images or keep the loading skeleton', async ({
+  page
+}) => {
+  const errors = await mockApp(page);
+  await page.waitForLoadState('networkidle');
+  await page.route('**/api/v1/images?*', (route) =>
+    route.fulfill({ status: 503, json: { error: 'Gallery temporarily unavailable' } })
+  );
+  await navigate(page, 'Favorites');
+  await expect(page.getByText('Gallery temporarily unavailable', { exact: true })).toBeVisible();
+  await expect(page.locator('.media-card')).toHaveCount(0);
+  await expect(page.locator('.skeleton-grid')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 async function studioImage(page: Page, stripeWidth = 4, width = 320, height = 200) {
   const png = await page.evaluate(
     ({ stripeWidth, width, height }) => {
@@ -368,7 +494,7 @@ test('image studio edits pixels, preserves regions across tabs, and resumes save
   await page.getByLabel('Project name', { exact: true }).fill('Private screenshot');
   await page.getByRole('button', { name: 'Save project', exact: true }).click();
   await expect(page.getByText('Saved in this browser', { exact: true })).toBeVisible();
-  await navigate(page, 'All images');
+  await navigate(page, 'Unfiled images');
   await navigate(page, 'Image editor');
   expect(await pixel()).toEqual([0, 0, 0, 255]);
   await page.reload();
@@ -676,7 +802,7 @@ for (const width of [1440, 390]) {
       true
     );
     await page.screenshot({ path: `test-results/analytics-${width}.png`, fullPage: true });
-    await navigate(page, 'All images');
+    await navigate(page, 'Unfiled images');
     await page.getByRole('button', { name: 'Open Blue artwork', exact: true }).click();
     await page.getByRole('button', { name: 'Details', exact: true }).click();
     const rating = page.locator('.image-rating');

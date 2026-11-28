@@ -6,6 +6,8 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Fixed
 
+- Gallery navigation no longer flashes images from the previous tab or folder while loading; late responses cannot replace the active view.
+- The main library now shows unfiled images only, keeping ShareX captures inside their assigned folders. Favorites, collections and Trash still span folders.
 - Separated editor effect size from intensity: size controls the blur radius or block grid; intensity blends the fixed effect with the original. Sizes extend to 800 px, with averaged pixel blocks and consistent previews/exports. Existing projects preserve earlier rendering until their effect controls are edited.
 - Reworked the upload dialog with clear expandable settings, a labelled URL import form, mobile-friendly controls and persistent footer actions.
 - Dashboard uploads start with no destination folder, ignoring previously saved folder/path defaults. Uploads opened inside a library folder still select that folder.
