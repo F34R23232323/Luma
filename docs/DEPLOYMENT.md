@@ -36,7 +36,7 @@ Accepted originals are normalized at import; they are not byte-for-byte archival
 
 Static PNG/JPEG/WebP/BMP/TIFF/ICO and GIF/APNG/animated WebP input are supported. BMP/TIFF/ICO normalize to PNG; animated WebP normalizes to GIF. AVIF, HEIC/HEIF and SVG are explicitly rejected under the brief's safe-format fallback. WebP output is lossless. GIF palette, transparency and looping limitations are documented in [PROCESSING.md](PROCESSING.md).
 
-Default ceilings: 20 MiB input, 24 MP decoded input, 16 MP transformed output, 100 frames / 48 MP aggregate animation, 40 MiB encoded output, 20-second isolated processing timeout, two processors per API/worker, and a 512 MiB / seven-day variant cache. Input streams to disk; decoding, normalized writes and delivery remain bounded buffered operations. [Upload details](UPLOADS.md).
+Default ceilings: 20 MiB input, 24 MP decoded input, 16 MP transformed output, 100 frames / 48 MP buffered animation, 40 MiB encoded output, 20-second isolated processing timeout, two processors per API/worker, and a 512 MiB / seven-day variant cache. GIF-to-GIF processing streams individual frames with separate 6,000-frame / 6-billion-total-pixel work ceilings. Input streams to disk; normalized object writes and delivery remain bounded buffered operations. [Upload details](UPLOADS.md).
 
 ## ShareX
 

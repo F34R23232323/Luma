@@ -301,6 +301,11 @@ pub fn child(
     if w == 0 || h == 0 || w > 16384 || h > 16384 || w as u64 * h as u64 > limits.input_pixels {
         return Err("Image exceeds the 24 megapixel input limit.".into());
     }
+    if guessed == ImageFormat::Gif
+        && (t.format.as_deref() == Some("gif") || (ingest && t.format.is_none()))
+    {
+        return stream_gif(&data, output, t, ingest, w, h, &limits);
+    }
     let mut animation: Option<Vec<image::Frame>> = None;
     if guessed == ImageFormat::Gif {
         let decoder = image::codecs::gif::GifDecoder::new(BufReader::new(Cursor::new(&data)))
@@ -457,6 +462,186 @@ pub fn child(
         perceptual_hash: Some(perceptual_hash),
     })
 }
+// Bound encoded bytes during writing, including the final trailer/flush.
+struct LimitedWriter<W> {
+    inner: W,
+    remaining: u64,
+}
+impl<W: std::io::Write> std::io::Write for LimitedWriter<W> {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        if data.len() as u64 > self.remaining {
+            return Err(std::io::Error::other(
+                "Output exceeds the configured byte limit.",
+            ));
+        }
+        let written = self.inner.write(data)?;
+        self.remaining -= written as u64;
+        Ok(written)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+fn gif_budget(
+    count: u32,
+    pixels: u64,
+    limits: &crate::config::Processing,
+) -> std::result::Result<(), String> {
+    if count > limits.gif_max_frames {
+        return Err(format!("GIF exceeds the configured {} frame limit. Shorten the recording or lower its frame rate.", limits.gif_max_frames));
+    }
+    if pixels > limits.gif_pixels {
+        return Err("GIF exceeds the configured total pixel budget. Reduce its dimensions, duration or frame rate.".into());
+    }
+    Ok(())
+}
+
+fn stream_gif(
+    data: &[u8],
+    output: &Path,
+    t: &Transform,
+    ingest: bool,
+    w: u32,
+    h: u32,
+    limits: &crate::config::Processing,
+) -> std::result::Result<Meta, String> {
+    use std::io::Write;
+    let file = LimitedWriter {
+        inner: BufWriter::new(File::create(output).map_err(|e| e.to_string())?),
+        remaining: limits.output_bytes,
+    };
+    let mut count = 0u32;
+    let mut output_pixels = 0u64;
+    let mut first_image = None;
+    let (mut width, mut height) = (w, h);
+    if ingest && !t.dither.unwrap_or(false) && !t.discord.unwrap_or(false) {
+        // Decode and re-encode indexed pixels one frame at a time. Preserve palette,
+        // offsets, disposal and delay without copying comments/application metadata.
+        let mut options = gif::DecodeOptions::new();
+        options.check_frame_consistency(true);
+        options.set_memory_limit(gif::MemoryLimit::Bytes(
+            std::num::NonZeroU64::new(limits.input_pixels).ok_or("Invalid input pixel limit")?,
+        ));
+        let mut decoder = options
+            .read_info(Cursor::new(data))
+            .map_err(|e| e.to_string())?;
+        let palette = decoder.global_palette().unwrap_or(&[]).to_vec();
+        let mut encoder =
+            gif::Encoder::new(file, w as u16, h as u16, &palette).map_err(|e| e.to_string())?;
+        encoder
+            .set_repeat(gif::Repeat::Infinite)
+            .map_err(|e| e.to_string())?;
+        while let Some(frame) = decoder.read_next_frame().map_err(|e| e.to_string())? {
+            count += 1;
+            gif_budget(count, count as u64 * w as u64 * h as u64, limits)?;
+            let colors = frame.palette.as_deref().unwrap_or(&palette).len() / 3;
+            if frame.buffer.iter().any(|&index| index as usize >= colors)
+                || frame
+                    .transparent
+                    .is_some_and(|index| index as usize >= colors)
+            {
+                return Err("Invalid GIF palette index.".into());
+            }
+            encoder.write_frame(frame).map_err(|e| e.to_string())?;
+        }
+        encoder
+            .into_inner()
+            .map_err(|e| e.to_string())?
+            .flush()
+            .map_err(|e| e.to_string())?;
+        // Only decode the first composited frame for palette/hash metadata.
+        let decoder = bounded_gif_decoder(data)?;
+        if let Some(frame) = decoder.into_frames().next() {
+            first_image = Some(DynamicImage::ImageRgba8(
+                frame.map_err(|e| e.to_string())?.into_buffer(),
+            ));
+        }
+    } else {
+        // GIF thumbnails and transformations also stream, so importing a long GIF
+        // does not leave it with a broken gallery preview.
+        let decoder = bounded_gif_decoder(data)?;
+        let mut encoder = None;
+        let mut file = Some(file);
+        let mut discord_still = None;
+        for frame in decoder.into_frames() {
+            count += 1;
+            gif_budget(count, count as u64 * w as u64 * h as u64, limits)?;
+            let frame = frame.map_err(|e| e.to_string())?;
+            let delay = frame.delay();
+            let mut img = DynamicImage::ImageRgba8(frame.into_buffer());
+            if !ingest {
+                img = crate::transforms::apply(img, t, limits.output_pixels)?;
+            }
+            output_pixels += img.width() as u64 * img.height() as u64;
+            gif_budget(count, output_pixels, limits)?;
+            if encoder.is_none() {
+                (width, height) = img.dimensions();
+                first_image = Some(img.thumbnail(48, 48));
+                let mut enc = gif::Encoder::new(
+                    file.take().ok_or("Missing GIF writer")?,
+                    width as u16,
+                    height as u16,
+                    &[],
+                )
+                .map_err(|e| e.to_string())?;
+                enc.set_repeat(gif::Repeat::Infinite)
+                    .map_err(|e| e.to_string())?;
+                encoder = Some(enc);
+            }
+            let frame = image::Frame::from_parts(img.into_rgba8(), 0, 0, delay);
+            encoder
+                .as_mut()
+                .ok_or("Missing GIF encoder")?
+                .write_frame(&gif_frame(&frame, t.dither.unwrap_or(false)))
+                .map_err(|e| e.to_string())?;
+            if count == 1 && t.discord.unwrap_or(false) {
+                discord_still = Some(frame);
+            } else {
+                discord_still = None;
+            }
+        }
+        if let Some(mut enc) = encoder {
+            if let Some(frame) = discord_still {
+                count += 1;
+                gif_budget(count, output_pixels * 2, limits)?;
+                enc.write_frame(&gif_frame(&frame, t.dither.unwrap_or(false)))
+                    .map_err(|e| e.to_string())?;
+            }
+            enc.into_inner()
+                .map_err(|e| e.to_string())?
+                .flush()
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    let first = first_image.ok_or("Animation contains no frames.")?;
+    let (metadata, palette, perceptual_hash) =
+        crate::metadata::describe(&first.thumbnail(48, 48), None, None);
+    Ok(Meta {
+        width,
+        height,
+        extension: "gif".into(),
+        frames: count,
+        size: std::fs::metadata(output).map_err(|e| e.to_string())?.len(),
+        metadata,
+        palette,
+        perceptual_hash: Some(perceptual_hash),
+    })
+}
+
+fn bounded_gif_decoder(
+    data: &[u8],
+) -> std::result::Result<image::codecs::gif::GifDecoder<Cursor<&[u8]>>, String> {
+    let mut decoder =
+        image::codecs::gif::GifDecoder::new(Cursor::new(data)).map_err(|e| e.to_string())?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(16384);
+    limits.max_image_height = Some(16384);
+    limits.max_alloc = Some(192 * 1024 * 1024);
+    decoder.set_limits(limits).map_err(|e| e.to_string())?;
+    Ok(decoder)
+}
+
 fn collect_frames(
     iter: image::Frames<'_>,
     w: u32,
@@ -476,6 +661,31 @@ fn collect_frames(
         return Err("Animation contains no frames.".into());
     }
     Ok(frames)
+}
+fn gif_frame(frame: &image::Frame, dither: bool) -> gif::Frame<'static> {
+    let (w, h) = frame.buffer().dimensions();
+    let mut data = if dither {
+        crate::transforms::dither(frame.buffer())
+    } else {
+        let mut rgba = frame.buffer().as_raw().clone();
+        // GIF has binary alpha. The encoder treats every nonzero alpha as
+        // opaque, exposing invisible RGB noise around transparent artwork.
+        // Normalize before palette selection so that noise cannot consume
+        // colors or turn into solid speckles.
+        for pixel in rgba.chunks_exact_mut(4) {
+            if pixel[3] < 128 {
+                pixel.copy_from_slice(&[0, 0, 0, 0]);
+            } else {
+                pixel[3] = 255;
+            }
+        }
+        let mut f = gif::Frame::from_rgba_speed(w as u16, h as u16, &mut rgba, 1);
+        f.dispose = gif::DisposalMethod::Background;
+        f
+    };
+    let (num, den) = frame.delay().numer_denom_ms();
+    data.delay = ((num as f64 / den as f64 / 10.0).round() as u32).clamp(1, 65535) as u16;
+    data
 }
 fn encode_frames(
     output: &Path,
@@ -510,27 +720,7 @@ fn encode_frames(
         enc.set_repeat(gif::Repeat::Infinite)
             .map_err(|e| e.to_string())?;
         for frame in frames {
-            let mut data = if dither {
-                crate::transforms::dither(frame.buffer())
-            } else {
-                let mut rgba = frame.buffer().as_raw().clone();
-                // GIF has binary alpha. The encoder treats every nonzero alpha as
-                // opaque, exposing invisible RGB noise around transparent artwork.
-                // Normalize before palette selection so that noise cannot consume
-                // colors or turn into solid speckles.
-                for pixel in rgba.chunks_exact_mut(4) {
-                    if pixel[3] < 128 {
-                        pixel.copy_from_slice(&[0, 0, 0, 0]);
-                    } else {
-                        pixel[3] = 255;
-                    }
-                }
-                let mut f = gif::Frame::from_rgba_speed(w as u16, h as u16, &mut rgba, 1);
-                f.dispose = gif::DisposalMethod::Background;
-                f
-            };
-            let (num, den) = frame.delay().numer_denom_ms();
-            data.delay = ((num as f64 / den as f64 / 10.0).round() as u32).clamp(1, 65535) as u16;
+            let data = gif_frame(frame, dither);
             enc.write_frame(&data).map_err(|e| e.to_string())?;
         }
         use std::io::Write;
@@ -698,6 +888,153 @@ pub async fn variant_with_cache(
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn long_gif() -> Vec<u8> {
+        let mut data = Vec::new();
+        {
+            let mut encoder =
+                gif::Encoder::new(&mut data, 640, 480, &[255, 0, 0, 0, 0, 255]).unwrap();
+            encoder.set_repeat(gif::Repeat::Infinite).unwrap();
+            encoder
+                .write_raw_extension(
+                    gif::Extension::Comment.into(),
+                    &[b"private fixture comment"],
+                )
+                .unwrap();
+            for n in 0..180 {
+                let frame = gif::Frame {
+                    width: 2,
+                    height: 2,
+                    left: n % 100,
+                    top: n % 80,
+                    delay: 2 + n % 9,
+                    dispose: if n % 2 == 0 {
+                        gif::DisposalMethod::Previous
+                    } else {
+                        gif::DisposalMethod::Background
+                    },
+                    transparent: Some(0),
+                    palette: (n % 3 == 0).then(|| vec![0, 255, 0, 255, 255, 0]),
+                    buffer: vec![0, 1, 1, 0].into(),
+                    ..Default::default()
+                };
+                encoder.write_frame(&frame).unwrap();
+            }
+        }
+        data
+    }
+
+    #[test]
+    fn long_gif_import_and_thumbnail_preserve_frames() {
+        let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = dir.join("input.gif");
+        let output = dir.join("normalized.gif");
+        let original = long_gif();
+        std::fs::write(&input, &original).unwrap();
+        let meta = child(&input, &output, &Transform::default(), true).unwrap();
+        assert_eq!((meta.width, meta.height, meta.frames), (640, 480, 180));
+        let normalized = std::fs::read(&output).unwrap();
+        assert!(!normalized
+            .windows(b"private fixture comment".len())
+            .any(|v| v == b"private fixture comment"));
+        let decode = |data| {
+            image::codecs::gif::GifDecoder::new(Cursor::new(data))
+                .unwrap()
+                .into_frames()
+        };
+        let mut actual = decode(normalized);
+        for expected in decode(original) {
+            let expected = expected.unwrap();
+            let frame = actual.next().unwrap().unwrap();
+            assert_eq!(frame.delay(), expected.delay());
+            assert_eq!(frame.buffer(), expected.buffer());
+        }
+        assert!(actual.next().is_none());
+        let thumb = dir.join("thumb.gif");
+        let meta = child(
+            &output,
+            &thumb,
+            &Transform {
+                w: Some(16),
+                format: Some("gif".into()),
+                ..Default::default()
+            },
+            false,
+        )
+        .unwrap();
+        assert_eq!((meta.width, meta.height, meta.frames), (16, 12, 180));
+        assert_eq!(decode(std::fs::read(thumb).unwrap()).count(), 180);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn streaming_gif_enforces_work_bytes_and_valid_frames() {
+        let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        std::fs::create_dir_all(&dir).unwrap();
+        let output = dir.join("output.gif");
+        let data = long_gif();
+        for ingest in [true, false] {
+            for (limits, message) in [
+                (
+                    crate::config::Processing {
+                        gif_max_frames: 179,
+                        ..Default::default()
+                    },
+                    "frame limit",
+                ),
+                (
+                    crate::config::Processing {
+                        gif_pixels: 640 * 480 * 179,
+                        ..Default::default()
+                    },
+                    "pixel budget",
+                ),
+                (
+                    crate::config::Processing {
+                        output_bytes: 1024,
+                        ..Default::default()
+                    },
+                    "byte limit",
+                ),
+            ] {
+                let error = stream_gif(
+                    &data,
+                    &output,
+                    &Transform {
+                        w: Some(16),
+                        ..Default::default()
+                    },
+                    ingest,
+                    640,
+                    480,
+                    &limits,
+                )
+                .err()
+                .unwrap();
+                assert!(error.contains(message), "{error}");
+            }
+        }
+        assert!(stream_gif(
+            &data[..data.len() / 2],
+            &output,
+            &Transform::default(),
+            true,
+            640,
+            480,
+            &Default::default()
+        )
+        .is_err());
+        let defaults: crate::config::Processing =
+            serde_json::from_str(r#"{"max_frames":100,"animation_pixels":48000000}"#).unwrap();
+        assert!(defaults.valid());
+        assert_eq!(defaults.gif_max_frames, 6000);
+        assert!(!crate::config::Processing {
+            gif_max_frames: 6001,
+            ..defaults
+        }
+        .valid());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn rejects_bombs() {
         assert!(Transform {
@@ -794,6 +1131,29 @@ mod tests {
         let dec = image::codecs::gif::GifDecoder::new(BufReader::new(Cursor::new(bytes))).unwrap();
         let frames = dec.into_frames().collect_frames().unwrap();
         assert_eq!(frames[0].buffer(), frames[1].buffer());
+        let still = p.join("still.gif");
+        child(
+            &input,
+            &still,
+            &Transform {
+                format: Some("gif".into()),
+                ..Default::default()
+            },
+            false,
+        )
+        .unwrap();
+        let m = child(
+            &still,
+            &out,
+            &Transform {
+                format: Some("gif".into()),
+                discord: Some(true),
+                ..Default::default()
+            },
+            false,
+        )
+        .unwrap();
+        assert_eq!(m.frames, 2);
         std::fs::remove_dir_all(p).unwrap();
     }
 }

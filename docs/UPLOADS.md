@@ -16,6 +16,10 @@ Limits: 20 MB per input, ten pending uploads per account, 1 GiB total reserved i
 
 ## Defaults and imports
 
+GIF uploads that retain GIF output now decode and re-encode one indexed frame at a time, preserving frame timing, palettes, transparency and disposal while stripping comments/application metadata. The default limits are 6,000 frames and 6 billion total canvas pixels (`width × height × frames`), with the existing 20 MiB input, 24 MP canvas, 40 MiB output and 20-second child timeout. These are independent ceilings, not a guaranteed recording duration. GIF thumbnails/transforms also stream frames and charge both input and output pixels against that work budget.
+
+For ShareX recordings, keep the profile/folder output format on original or GIF. Conversion to APNG and other buffered animation paths retain the 100-frame / 48 MP limits. Operators can lower `gif_max_frames` and `gif_pixels` in `config/processing.toml`; existing configs receive these defaults without rewriting their other settings. Rebuild/restart both API and worker after updating the source. No SXCU re-export is needed for this processing change.
+
 The dashboard upload dialog starts at **No folder · library root**. It ignores saved destination folders and relative paths; opening Upload inside a library folder selects that folder explicitly. Processing and privacy defaults still load. Choosing a folder/directory or ZIP deliberately preserves its structure. API clients that omit options continue to use their saved defaults.
 
 `GET/PUT /api/v1/uploads/defaults` manages folder, collection, visibility, automatic tags, filename pattern, output format, JPEG quality, expiration and duplicate policy. `keep` creates another logical entry; `skip` returns the existing image and its existing permissions and metadata; `reject` returns 409. Duplicate detection uses the normalized content hash within one account. JPEG quality does not imply lossy WebP support; WebP output is lossless.

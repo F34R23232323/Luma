@@ -6,6 +6,7 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Fixed
 
+- Long GIF uploads (including ShareX recordings) now normalize one frame at a time, preserving animation without the old 100-frame / 48 MP buffered limit. GIF thumbnails also stream frames. Separate GIF work limits and actionable errors retain bounded processing.
 - Gallery navigation no longer flashes images from the previous tab or folder while loading; late responses cannot replace the active view.
 - The main library now shows unfiled images only, keeping ShareX captures inside their assigned folders. Favorites, collections and Trash still span folders.
 - Separated editor effect size from intensity: size controls the blur radius or block grid; intensity blends the fixed effect with the original. Sizes extend to 800 px, with averaged pixel blocks and consistent previews/exports. Existing projects preserve earlier rendering until their effect controls are edited.

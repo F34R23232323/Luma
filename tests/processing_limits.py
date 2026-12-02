@@ -10,7 +10,7 @@ class ProcessingLimits(unittest.TestCase):
    source=Image.frombytes('RGB',(128,128),os.urandom(128*128*3));source.save(root/'input.png')
    frames=[Image.new('RGBA',(16,16),'red'),Image.new('RGBA',(16,16),'blue')];frames[0].save(root/'input.gif',save_all=True,append_images=frames[1:],duration=100,loop=0)
    for file in root.iterdir(): file.chmod(0o644)
-   for budget,query,file,expected in [({'input_pixels':100},{},'input.png',False),({'output_pixels':100},{'w':20,'h':20},'input.png',False),({'max_frames':1},{},'input.gif',False),({'output_bytes':1024},{},'input.png',False),({'output_pixels':100},{'w':10,'h':10},'input.png',True)]:
+   for budget,query,file,expected in [({'input_pixels':100},{},'input.png',False),({'output_pixels':100},{'w':20,'h':20},'input.png',False),({'max_frames':1},{},'input.gif',False),({'gif_max_frames':1},{'format':'gif'},'input.gif',False),({'gif_pixels':256},{'format':'gif'},'input.gif',False),({'output_bytes':1024},{},'input.png',False),({'output_pixels':100},{'w':10,'h':10},'input.png',True)]:
     result=subprocess.run(['docker','run','--rm','--network','none','--memory','256m','--cpus','1','--cap-drop','ALL','-v',directory+':/fixture:rw','-e','LUMA_PROCESSING_LIMITS='+json.dumps(budget),'luma-api','process','/fixture/'+file,'/fixture/output',json.dumps(query),'transform'],capture_output=True,text=True,timeout=30)
     self.assertEqual(result.returncode==0,expected,(budget,result.stderr[:250]))
     if not expected:self.assertIn('exceed',result.stderr.lower(),result.stderr[:250])

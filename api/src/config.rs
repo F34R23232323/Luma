@@ -141,6 +141,8 @@ pub struct Processing {
     pub output_pixels: u64,
     pub animation_pixels: u64,
     pub max_frames: u32,
+    pub gif_max_frames: u32,
+    pub gif_pixels: u64,
     pub output_bytes: u64,
     pub timeout_seconds: u64,
     pub concurrency: usize,
@@ -155,6 +157,8 @@ impl Default for Processing {
             output_pixels: 16_000_000,
             animation_pixels: 48_000_000,
             max_frames: 100,
+            gif_max_frames: 6000,
+            gif_pixels: 6_000_000_000,
             output_bytes: 40 * 1024 * 1024,
             timeout_seconds: 20,
             concurrency: 2,
@@ -170,6 +174,8 @@ impl Processing {
             && (1..=16_000_000).contains(&self.output_pixels)
             && (1..=48_000_000).contains(&self.animation_pixels)
             && (1..=100).contains(&self.max_frames)
+            && (1..=6000).contains(&self.gif_max_frames)
+            && (1..=6_000_000_000).contains(&self.gif_pixels)
             && (1024..=40 * 1024 * 1024).contains(&self.output_bytes)
             && (1..=60).contains(&self.timeout_seconds)
             && (1..=4).contains(&self.concurrency)

@@ -33,6 +33,7 @@ This matrix maps the delivered implementation to the 31-section brief. Limits an
 - The main **Unfiled images** library shows images without a folder. ShareX captures routed into a folder appear there; Favorites, collections and Trash can include images from any folder. API listings remain cross-folder by default; `unfiled=true` explicitly selects images without a folder, with matching pagination and totals.
 - The table distinguishes implemented behavior from deployment/manual verification and intentional resource or format limits.
 - Accepted originals are normalized at import to strip metadata; they are not a bit-for-bit archival copy of the upload. Later transformations never replace that normalized original.
+- GIF-to-GIF uploads and thumbnails process one frame at a time, supporting longer ShareX recordings within separate frame/work budgets; other animation conversions retain the buffered limits. See [UPLOADS.md](UPLOADS.md).
 - Multipart and remote input bodies stream to bounded temporary files; resumable chunks are committed durably. Image decoding, normalized object writes and delivery remain bounded buffered operations. Child processes have wall timeouts.
 - Durable thumbnail jobs are in PostgreSQL; Redis handles distributed rate counters. Originals can be in S3 while cache/temp files remain on the shared data volume.
 - A fully hostile/public multitenant deployment needs further hardening and load testing before rollout. Registration remains disabled until the administrator deliberately enables a mode.

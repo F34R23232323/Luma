@@ -4,6 +4,9 @@ input_pixels = 24000000
 output_pixels = 16000000
 animation_pixels = 48000000
 max_frames = 100
+# GIF-to-GIF processing streams frames; these bound total work, not resident pixels.
+gif_max_frames = 6000
+gif_pixels = 6000000000
 output_bytes = 41943040
 timeout_seconds = 20
 concurrency = 2
