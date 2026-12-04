@@ -18,11 +18,13 @@ Image uploads continue through the image library and its existing normalization/
 
 ## Code studio
 
-Create a paste or import a code file. A source editor sits beside a highlighted preview, with language override, Luma ink/Midnight/Paper themes, font sizes, wrapping and copy controls. Turning wrapping off displays the line-number gutter. Mobile stacks the editor and preview.
+Create a paste or import a code file. CodeMirror powers a VS Code-style editing surface with an active file tab, breadcrumbs, always-visible line numbers, active-line highlighting, matching brackets, two-space indentation, undo/redo and a cursor-position status bar. Line numbers remain aligned when code wraps, fonts change or the document scrolls. Shared pastes use the same numbered surface in read-only mode. Language override, Luma ink/Midnight/Paper themes, font sizes, wrapping and copy controls remain available on mobile.
+
+Use **Tab / Shift+Tab** to indent/outdent, **Ctrl/Cmd+Z** to undo, **Ctrl/Cmd+Shift+Z** to redo, and **Ctrl/Cmd+F** to find. The search panel supports replace, case-sensitive matching, whole words and regular expressions; read-only views omit replacement controls. Click **Ln …, Col …** to go to a line. Press **Esc, then Tab** to move keyboard focus out of the editor. Supported editor language modes provide automatic indentation, bracket completion and folding; this is a code-paste editor, not a terminal, project workspace or full language server.
 
 The locally bundled Highlight.js language set supplies highlighting; common extensions are mapped automatically. Unknown extensions are accepted and shown as plain text. Extensionless names such as `Dockerfile` also work when recognized. Highlighting does not imply syntactic correctness.
 
-JavaScript/JSX and TypeScript/TSX use the TypeScript parser for syntax diagnostics; JSON uses strict JSON parsing. Click a diagnostic to focus its source position. Other languages explicitly report that no syntax checker is available. No type checking, import resolution, runtime execution or remote compilation occurs. Invalid syntax can still be saved and shared.
+JavaScript/JSX and TypeScript/TSX use the TypeScript parser for syntax diagnostics; JSON uses strict JSON parsing. The Problems panel lists diagnostics and the editor displays error markers. Click a diagnostic to scroll to and focus its source position. Other languages explicitly report that no syntax checker is available. No type checking, import resolution, runtime execution or remote compilation occurs. Invalid syntax can still be saved and shared.
 
 Highlighting and parsing run locally in a worker with a 256 KiB input bound, a ten-second wall-time budget and at most 30 parser diagnostics. Tools load only when a code preview opens. A timeout or load failure preserves the plain-text view. The bundled language/parser worker is about 4.5 MB before HTTP compression.
 

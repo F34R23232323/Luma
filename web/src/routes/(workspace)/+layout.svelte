@@ -676,6 +676,7 @@
     view = images[(i + direction + images.length) % images.length];
   }
   function keys(e: KeyboardEvent) {
+    if ((e.target as HTMLElement).closest('[contenteditable="true"], .cm-editor')) return;
     if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
       e.preventDefault();
       modal = modal === 'command' ? '' : 'command';

@@ -1,5 +1,13 @@
 # Verification record
 
+## VS Code-style code editor — 2026-12-04
+
+All **four focused Files & Code Playwright tests passed** against the production frontend with mocked API responses and local Chrome. Coverage includes persistent line numbers, wrapped-line gutter alignment on a visible mobile editor, a 150-line document, indentation/outdent, undo/redo, search/replace, go-to-line, font sizing, keyboard focus escape, workspace shortcut isolation, diagnostics, draft retention, sharing and read-only code. Desktop, mobile and shared-code screenshots were refreshed and visually inspected. CodeMirror virtualizes offscreen content; the mobile alignment check scrolls the editor into view before measuring it.
+
+`npm run check` passed with zero errors/warnings and `npm run build` passed with large-client-chunk advisories (workspace approximately 636 kB and lazy editor approximately 519 kB before HTTP compression). CodeMirror dependencies were pinned in the lockfile without changing existing package versions; third-party notices are included. Local Node was 22.16.0, below the existing SvelteKit engine minimum; CI uses Node 24.
+
+This frontend-only follow-up used isolated preview/host-check ports 5178/28083. Rust/API tests, the complete browser suite, other browsers, physical mobile devices and deployment were not rerun or verified.
+
 ## Files, media and code pastes — 2026-12-04
 
 `npm run check` passed with zero errors/warnings; `npm run build` passed with the existing large-client-chunk advisory. The local Node version was 22.16.0 (CI uses Node 24); npm warned about the existing SvelteKit engine minimum. Only Highlight.js 11.11.1 was added to the committed lockfile; existing versions were preserved. The code tools are a lazy 4.5 MB worker before HTTP compression.

@@ -38,3 +38,5 @@ Photo titles in the development library are editorial labels for the samples, no
 ## Code studio dependencies
 
 Highlight.js 11.11.1 (BSD-3-Clause) provides locally bundled syntax highlighting. TypeScript (Apache-2.0, version pinned in the npm lockfile) provides local syntax parsing. Their license and third-party notices are distributed in `web/static/licenses/`. Code studio and shared-code previews show synthetic snippets and fictional accounts.
+
+CodeMirror 6 and its editor/parser dependencies provide the numbered editing surface. Their original license notices are bundled in `web/static/licenses/codemirror-notices.txt`; versions are pinned in the npm lockfile.

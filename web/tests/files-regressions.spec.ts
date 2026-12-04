@@ -123,9 +123,21 @@ export const greeting: Snippet = {
   });
   await page.getByRole('button', { name: 'Files & media', exact: true }).click();
   await page.getByRole('button', { name: 'Code studio', exact: true }).click();
-  await expect(page.getByLabel('Code source')).toHaveValue(/export const greeting/);
+  await expect(page.getByLabel('Code source')).toContainText('export const greeting');
   await page.setViewportSize({ width: 390, height: 844 });
+  // The virtualized editor measures wrapped lines once it enters the viewport.
+  await page.locator('.cm-editor').scrollIntoViewIfNeeded();
   await expect(page.locator('.highlight .hljs-keyword').first()).toBeVisible();
+  await expect
+    .poll(async () => {
+      const gutter = await page
+        .locator('.cm-lineNumbers .cm-gutterElement')
+        .filter({ hasText: /^2$/ })
+        .boundingBox();
+      const line = await page.locator('.cm-line').nth(1).boundingBox();
+      return Math.abs(gutter!.y - line!.y);
+    })
+    .toBeLessThan(2);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -146,7 +158,7 @@ test('private paste save, link rotation, public view and revocation', async ({ p
   await page.getByRole('button', { name: 'Save private paste' }).click();
   await expect(page.getByRole('heading', { name: 'Only you can access this file' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit as new paste' }).click();
-  await expect(page.getByLabel('Code source')).toHaveValue(/export const greeting/);
+  await expect(page.getByLabel('Code source')).toContainText('export const greeting');
   await expect(page.getByText(/Editing a new copy/)).toBeVisible();
   await page.getByRole('button', { name: 'Files & media', exact: true }).click();
   await page.getByRole('button', { name: 'Create share link' }).click();
@@ -169,10 +181,88 @@ test('shared code renders safely without the workspace shell', async ({ page }) 
     /download=true/
   );
   await expect(page.getByLabel('Code source')).toHaveCount(0);
+  const shared = page.getByLabel('Shared code');
+  const original = await shared.textContent();
+  await shared.focus();
+  await shared.press('x');
+  await expect(shared).toHaveText(original || '');
+  await expect(page.locator('.cm-lineNumbers .cm-gutterElement').filter({ hasText: /^1$/ })).toBeVisible();
   await page.screenshot({
     path: '../docs/screenshots/shared-code.png',
     fullPage: true,
     animations: 'disabled'
   });
+  expect(errors).toEqual([]);
+});
+
+test('editor line numbers, wrapping, editing shortcuts and search', async ({ page }) => {
+  const errors = await mock(page);
+  await page.goto('/workspace/files');
+  await page.getByRole('button', { name: 'New code paste' }).click();
+  const source = page.getByLabel('Code source');
+  await expect(page.locator('.cm-editor')).toBeVisible();
+  await source.fill('const first = 1;\nconst second = 2;\nconst third = 3;');
+  await source.press('Control+Home');
+  await expect(page.getByRole('button', { name: 'Ln 1, Col 1', exact: true })).toBeVisible();
+  await expect(
+    page.locator('.cm-lineNumbers .cm-gutterElement').filter({ hasText: /^3$/ })
+  ).toBeVisible();
+  await source.press('Tab');
+  await expect
+    .poll(() => source.locator('.cm-line').first().textContent())
+    .toMatch(/^  const first/);
+  await page.getByRole('button', { name: 'Undo edit', exact: true }).click();
+  await expect.poll(() => source.locator('.cm-line').first().textContent()).toMatch(/^const first/);
+  await page.getByRole('button', { name: 'Redo edit', exact: true }).click();
+  await expect
+    .poll(() => source.locator('.cm-line').first().textContent())
+    .toMatch(/^  const first/);
+  await source.press('Shift+Tab');
+  await expect.poll(() => source.locator('.cm-line').first().textContent()).toMatch(/^const first/);
+  await source.press('End');
+  await source.press('Enter');
+  await source.press('u');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await source.press('Control+f');
+  await page.getByRole('textbox', { name: 'Find', exact: true }).fill('second');
+  await page.getByRole('textbox', { name: 'Find', exact: true }).press('Enter');
+  await expect(page.locator('.cm-searchMatch')).toHaveCount(1);
+  await page.getByRole('textbox', { name: 'Replace', exact: true }).fill('renamed');
+  await page.getByRole('textbox', { name: 'Replace', exact: true }).press('Tab');
+  await page.getByRole('button', { name: 'replace all', exact: true }).click();
+  await expect(source).toContainText('const renamed');
+  await page.getByRole('textbox', { name: 'Find', exact: true }).press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await source.fill('// ' + 'wrapped words '.repeat(30) + '\nconst next = 2;');
+  const number = page.locator('.cm-lineNumbers .cm-gutterElement').filter({ hasText: /^2$/ });
+  await expect(number).toBeVisible();
+  const wrappedTop = (await number.boundingBox())!.y;
+  const line2 = page.locator('.cm-line').filter({ hasText: 'const next' });
+  expect(Math.abs((await line2.boundingBox())!.y - wrappedTop)).toBeLessThan(2);
+  await page.getByLabel('Wrap', { exact: true }).uncheck();
+  await expect(number).toBeVisible();
+  await expect.poll(async () => (await number.boundingBox())!.y).toBeLessThan(wrappedTop);
+  await page.getByLabel('Wrap', { exact: true }).check();
+  await source.fill(
+    Array.from({ length: 150 }, (_, i) => `const line${i + 1} = ${i + 1};`).join('\n')
+  );
+  await source.press('Control+End');
+  await expect(page.getByRole('button', { name: /Ln 150, Col/ })).toBeVisible();
+  await expect(
+    page.locator('.cm-lineNumbers .cm-gutterElement').filter({ hasText: /^150$/ })
+  ).toBeVisible();
+  await page.getByRole('button', { name: /Ln 150, Col/ }).click();
+  await page.locator('.cm-goto-line input').fill('2');
+  await page.locator('.cm-goto-line input').press('Enter');
+  await expect(page.getByRole('button', { name: 'Ln 2, Col 1', exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Size', exact: true }).selectOption('18');
+  await expect
+    .poll(() => page.locator('.cm-editor').evaluate((el) => getComputedStyle(el).fontSize))
+    .toBe('18px');
+  await source.focus();
+  await source.press('Escape');
+  await source.press('Tab');
+  await expect(source).not.toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

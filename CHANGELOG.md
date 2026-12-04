@@ -17,6 +17,8 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Added
 
+- Upgraded Code Studio to a VS Code-style editing surface: persistent line numbers in editable and shared views (including wrapped code), inline highlighting, active lines/brackets, indentation, undo/redo, find/replace, go-to-line, folding for supported modes and a cursor status bar.
+
 - Files & Code workspace with private PDF/ZIP, audio/video uploads, seeking, and UTF-8 code pastes; highlighted previews, customizable themes, JS/TS/JSON syntax diagnostics, editable copies, original downloads, and expiring/revocable share links. File storage participates in existing quotas, scanning and backups. See `docs/FILES.md`.
 
 - Workspace sections now have direct URLs under `/workspace/`, with browser back/forward support, folder and collection links, a short section entrance animation, and a loading line during navigation. The editor and compressor stay mounted when switching sections; reduced-motion preferences are respected.

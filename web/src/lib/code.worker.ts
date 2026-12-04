@@ -1,38 +1,12 @@
 import hljs from 'highlight.js';
 import ts from 'typescript';
-const aliases: Record<string, string> = {
-  js: 'javascript',
-  mjs: 'javascript',
-  cjs: 'javascript',
-  jsx: 'javascript',
-  ts: 'typescript',
-  tsx: 'typescript',
-  py: 'python',
-  rb: 'ruby',
-  rs: 'rust',
-  sh: 'bash',
-  zsh: 'bash',
-  cs: 'csharp',
-  h: 'c',
-  hpp: 'cpp',
-  yml: 'yaml',
-  md: 'markdown',
-  html: 'xml',
-  htm: 'xml',
-  vue: 'xml',
-  svelte: 'xml',
-  ps1: 'powershell',
-  kt: 'kotlin',
-  tf: 'hcl',
-  dockerfile: 'dockerfile'
-};
+import { codeLanguage } from './code-language.ts';
 self.onmessage = (
   event: MessageEvent<{ id: number; source: string; filename: string; language: string }>
 ) => {
   const { id, source, filename, language } = event.data;
   const extension = filename.toLowerCase().split('.').pop() || '';
-  const detected = aliases[extension] || extension;
-  const selected = language === 'auto' ? detected : language;
+  const selected = codeLanguage(filename, language);
   const supported = !!hljs.getLanguage(selected);
   const html = supported
     ? hljs.highlight(source, { language: selected, ignoreIllegals: true }).value
