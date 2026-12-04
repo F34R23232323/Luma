@@ -182,6 +182,48 @@ async function decodeAnimation(page: Page, data: Buffer, type: string) {
   );
 }
 
+for (const preset of ['Custom Your own settings', /Discord attachment/]) {
+  test(`compressor automatic downloads use PNG and JPEG for ${preset}`, async ({ page }) => {
+    const state = await openCompressor(page);
+    await page.getByRole('button', { name: preset }).click();
+    const inputs = [
+      { name: 'picture.png', mimeType: 'image/png', buffer: await artwork(page) },
+      // Deliberately misleading extension and MIME: actual bytes determine the output.
+      { name: 'photo.webp', mimeType: 'image/webp', buffer: await artwork(page, 'image/jpeg') },
+      { name: 'web.webp', mimeType: 'image/webp', buffer: await artwork(page, 'image/webp') }
+    ];
+    await page.getByLabel('Choose images to compress').setInputFiles(inputs);
+    await page.getByRole('button', { name: 'Compress all (3)', exact: true }).click();
+    await expect(page.getByText('Within target', { exact: true })).toHaveCount(3);
+    const expected = ['picture-compressed.png', 'photo-compressed.jpg', 'web-compressed.png'];
+    const downloads: Buffer[] = [];
+    for (let i = 0; i < inputs.length; i++) {
+      const result = await readResult(page, inputs[i].name);
+      expect(result.name).toBe(expected[i]);
+      expect(result.bytes.subarray(0, i === 1 ? 2 : 8)).toEqual(
+        i === 1 ? Buffer.from([255, 216]) : Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+      );
+      downloads.push(result.bytes);
+    }
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download 3 results as ZIP' }).click();
+    const zip = readFileSync((await (await pending).path())!);
+    let offset = 0;
+    for (let i = 0; i < inputs.length; i++) {
+      expect(zip.readUInt32LE(offset)).toBe(0x04034b50);
+      const size = zip.readUInt32LE(offset + 18);
+      const length = zip.readUInt16LE(offset + 26);
+      expect(zip.subarray(offset + 30, offset + 30 + length).toString()).toBe(
+        `${i + 1}-${expected[i]}`
+      );
+      expect(zip.subarray(offset + 30 + length, offset + 30 + length + size)).toEqual(downloads[i]);
+      offset += 30 + length + size;
+    }
+    expect(state.errors).toEqual([]);
+    expect(state.writes).toEqual([]);
+  });
+}
+
 test('compressor bulk exports measured emoji files and a valid unique-name ZIP without uploading', async ({
   page
 }) => {

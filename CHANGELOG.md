@@ -6,6 +6,7 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Fixed
 
+- Compressor Automatic downloads now keep JPEG inputs as JPEG and export other still images as PNG instead of silently converting them to WebP. Explicit WebP output and animated exports remain available; individual downloads and ZIPs use the encoded format.
 - Long GIF uploads (including ShareX recordings) now normalize one frame at a time, preserving animation without the old 100-frame / 48 MP buffered limit. GIF thumbnails also stream frames. Separate GIF work limits and actionable errors retain bounded processing.
 - Gallery navigation no longer flashes images from the previous tab or folder while loading; late responses cannot replace the active view.
 - The main library now shows unfiled images only, keeping ShareX captures inside their assigned folders. Favorites, collections and Trash still span folders.

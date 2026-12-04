@@ -123,9 +123,10 @@ async function compress(file: File, s: CompressionSettings): Promise<Compression
         ? s.preset === 'sticker'
           ? 'apng'
           : 'gif'
-        : ['emoji', 'sticker', 'avatar', 'banner'].includes(s.preset)
-          ? 'png'
-          : 'webp';
+        : header.type === 'image/jpeg' &&
+            !['emoji', 'sticker', 'avatar', 'banner'].includes(s.preset)
+          ? 'jpeg'
+          : 'png';
     if (animated && !['gif', 'apng'].includes(format))
       throw new Error(
         'Choose GIF or APNG to keep animation, or turn off Keep animation for a still.'
