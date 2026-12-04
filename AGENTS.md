@@ -12,6 +12,7 @@ Read the current source before changing behavior. `docs/FEATURES.md` describes f
 | --- | --- |
 | `web/src/routes/(workspace)/+layout.svelte` | Shared auth/setup and workspace state; sections have routes at `/workspace/[section]`, while `/` opens the library |
 | `web/src/lib/` | Library, viewer, editors, uploads, ShareX, analytics, sharing, admin, themes and reusable UI |
+| `web/src/lib/Files.svelte`, `CodeStudio.svelte`, `api/src/files.rs` | Private files, media playback, code pastes and separate capability links; see `docs/FILES.md` |
 | `web/src/lib/Compressor.svelte`, `compression*.ts` | Browser-local bulk compression, Discord presets, bounded worker, GIF/APNG encoders and ZIP downloads; see `docs/COMPRESSOR.md` |
 | `web/src/routes/` | Public viewer, albums, Explore, guest/request uploads, account actions, API explorer and status pages |
 | `web/src/hooks.server.ts`, `web/src/lib/proxy.server.ts` | Host checks, frontend-to-API streaming proxy and response boundaries |
@@ -43,7 +44,8 @@ Read the current source before changing behavior. `docs/FEATURES.md` describes f
 - Every protected original, thumbnail, transform, version, album and cached response must authorize before serving bytes or honoring ETags. Preserve immutable media IDs and existing URLs. Unlisted URLs are bearer capabilities, not authenticated private access.
 - Cookie mutations require the configured Origin; bearer ShareX uploads are separate. Preserve the streaming proxy, Host handling, CSP, scope/role/ownership checks and delivery-domain isolation. Do not add unauthenticated Svelte actions that bypass API checks.
 - Uploads use bounded disk streams and isolated processors. Preserve byte/pixel/frame/time/concurrency limits, signature checks, safe ZIP paths, SSRF checks and scanner fail-closed behavior. SVG, AVIF and HEIC inputs are intentionally unsupported.
-- Imported originals are normalized; later edits preserve that normalized original. Redaction only flattens the newly exported image, so never imply that originals or existing links have disappeared. Browser editor projects contain original pixels and are local to that browser.
+- Non-image files use a separate inventory and preserve original bytes. Keep their quota/storage references, scanner checks and owner/capability authorization intact; code is never executed, and PDF/ZIP delivery is attachment-only.
+- Imported image originals are normalized; later edits preserve that normalized original. Redaction only flattens the newly exported image, so never imply that originals or existing links have disappeared. Browser editor projects contain original pixels and are local to that browser.
 - API and worker share storage/configuration. Database migrations must preserve data. No production volume removal, broad cleanup, destructive restore or migration without explicit task authorization.
 - Configuration precedence is environment → TOML → defaults; instance policy/preferences live in PostgreSQL. Branding has explicit database/file/env ownership. Never rewrite operator config silently.
 - Preserve privacy-conscious analytics, encrypted capability credentials, hashed session/API tokens, owner-scoped deduplication and conservative garbage collection. Consult `SECURITY.md` and the relevant feature guide before changing these paths.

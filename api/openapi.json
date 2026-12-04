@@ -11,6 +11,443 @@
     }
   ],
   "paths": {
+    "/files": {
+      "get": {
+        "operationId": "files_list",
+        "summary": "List",
+        "description": "Owner-only paginated file inventory. page is zero-based; up to 50 files plus a more flag. Uses images:read scope and library permission.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "personalToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error; private resources may deliberately return 404. See API.md for status codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "files_upload",
+        "summary": "Upload",
+        "description": "Exactly one multipart file field. Signature-checked PDF/ZIP/audio/video up to 20 MiB or UTF-8 code/text up to 256 KiB, subject to instance limits. Private by default. Uses upload scope and upload role permission; counts against shared storage/upload quotas and scanner policy. Session mutations require a matching Origin header.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "personalToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error; private resources may deliberately return 404. See API.md for status codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/files/{id}": {
+      "get": {
+        "operationId": "files_get",
+        "summary": "Get",
+        "description": "Owner session/token or valid token query capability. Returns safe metadata only. Uses images:read for personal tokens. Disabled owners, expired and revoked capabilities return 404.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "personalToken": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error; private resources may deliberately return 404. See API.md for status codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "files_remove",
+        "summary": "Remove",
+        "description": "Owner-only permanent deletion and link revocation. Storage is queued for existing garbage collection. Uses images:delete scope and library permission. Session mutations require a matching Origin header.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "personalToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error; private resources may deliberately return 404. See API.md for status codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/files/{id}/content": {
+      "get": {
+        "operationId": "files_content",
+        "summary": "Content",
+        "description": "Authorized original bytes, including single HTTP byte ranges (206); no-store and nosniff. Text/code is text/plain; PDF/ZIP always use attachment disposition. Uses images:read scope for personal tokens. Reauthorizes every request, including ranges and HEAD.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "personalToken": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error; private resources may deliberately return 404. See API.md for status codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/files/{id}/share": {
+      "post": {
+        "operationId": "files_share",
+        "summary": "Share",
+        "description": "Owner-only create/rotate link, 1\u2013365 days. Uses shares:write scope and share permission. Returns URL with secret in fragment once; only its hash is stored. Replacing the link revokes the old link. Session mutations require a matching Origin header.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "personalToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error; private resources may deliberately return 404. See API.md for status codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/files_Share"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "files_revoke",
+        "summary": "Revoke",
+        "description": "Owner-only capability revocation. Uses shares:write scope and share permission. Session mutations require a matching Origin header.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "personalToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error; private resources may deliberately return 404. See API.md for status codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/branding": {
       "get": {
         "operationId": "branding_public",
@@ -9640,6 +10077,67 @@
       }
     },
     "schemas": {
+      "files_List": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "files_Access": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "download": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "files_Share": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days"
+        ]
+      },
       "config_Branding": {
         "type": "object",
         "properties": {

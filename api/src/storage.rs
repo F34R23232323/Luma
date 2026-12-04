@@ -27,7 +27,7 @@ pub fn key(app: &App, owner: uuid::Uuid, sha: &str, extension: &str) -> String {
     }
 }
 async fn references(app: &App) -> Result<BTreeMap<String, Reference>> {
-    let rows: Vec<Reference> = sqlx::query_as("SELECT storage_key,sha256,size FROM images UNION SELECT storage_key,sha256,size FROM image_versions").fetch_all(&app.db).await?;
+    let rows: Vec<Reference> = sqlx::query_as("SELECT storage_key,sha256,size FROM images UNION SELECT storage_key,sha256,size FROM image_versions UNION SELECT storage_key,sha256,size FROM files").fetch_all(&app.db).await?;
     let mut refs = BTreeMap::<String, Reference>::new();
     for row in rows {
         if !(0..=40 * 1024 * 1024).contains(&row.size) {
@@ -201,7 +201,10 @@ fn managed_key(key: &str) -> bool {
     };
     sha.len() == 64
         && sha.bytes().all(|b| b.is_ascii_hexdigit())
-        && ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff", "ico"].contains(&ext)
+        && [
+            "png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff", "ico", "bin",
+        ]
+        .contains(&ext)
 }
 #[cfg(test)]
 mod tests {

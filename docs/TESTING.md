@@ -1,5 +1,17 @@
 # Verification record
 
+## Files, media and code pastes — 2026-12-04
+
+`npm run check` passed with zero errors/warnings; `npm run build` passed with the existing large-client-chunk advisory. The local Node version was 22.16.0 (CI uses Node 24); npm warned about the existing SvelteKit engine minimum. Only Highlight.js 11.11.1 was added to the committed lockfile; existing versions were preserved. The code tools are a lazy 4.5 MB worker before HTTP compression.
+
+All **19 Rust unit tests passed** under Linux in an isolated Docker toolchain with `--locked`. After the final storage-total/status corrections, the focused file test and locked API build were rerun. `cargo fmt --manifest-path api/Cargo.toml --check` and the generated API contract check passed (175 operations / 74 schemas).
+
+All **three focused Playwright tests passed** against the production frontend with mocked API responses and local Chrome. They cover JS/TS and JSON diagnostics, unsupported-language notices, unknown extensions, escaped HTML, presentation controls, draft retention, editable copies, private saves, share-link controls, public code viewing, revoked-link errors and mobile document overflow. Desktop/mobile/shared-code screenshots were refreshed and visually inspected. The isolated host-check and production preview used ports 28083/5178 because sandbox loopback access was unavailable; the committed normal UI fixture configuration remains unchanged apart from including the new tests.
+
+All **eight real HTTP checks passed** in `tests/files.py`, exercising a dedicated disposable PostgreSQL 17 / Redis 7 / Rust API stack, including migration 0023: private/other-owner access, Origin checks, capability rotation/revocation/deletion, signature and input bounds, attachment/text headers, range and HEAD delivery, account metadata export, scoped personal tokens, quotas, suspended owners and file-inclusive storage totals. These checks use synthetic container signatures to test ingestion/delivery, not real codec decoding.
+
+No production deployment, live S3, antivirus service, real audio/video codec playback, complete backup/restore cycle, automatic expiry after wall-clock passage, physical mobile device or full existing browser/integration suite was newly verified. File-only features do not imply image moderation, transformations, folders or universal syntax checking. See [FILES.md](FILES.md) for the implemented boundaries.
+
 ## Compressor download formats — 2026-12-04 (Windows)
 
 All nine compressor Playwright regressions reported passing using local Chrome and mocked API data; the Windows runner then stalled during shutdown without returning a final exit status. New Custom and Discord attachment checks verify actual PNG/JPEG download signatures, matching filenames, identical bytes and extensions inside ZIPs, and format detection despite misleading input MIME/extension. Existing checks cover explicit WebP output, GIF/APNG animation, transparency, fitting and resource limits. `npm run check` passed with zero errors/warnings and `npm run build` passed with the existing large-client-chunk advisory. No backend behavior or visual layout changed; deployment and live Discord acceptance were not tested.

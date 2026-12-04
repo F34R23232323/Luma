@@ -17,6 +17,8 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Added
 
+- Files & Code workspace with private PDF/ZIP, audio/video uploads, seeking, and UTF-8 code pastes; highlighted previews, customizable themes, JS/TS/JSON syntax diagnostics, editable copies, original downloads, and expiring/revocable share links. File storage participates in existing quotas, scanning and backups. See `docs/FILES.md`.
+
 - Workspace sections now have direct URLs under `/workspace/`, with browser back/forward support, folder and collection links, a short section entrance animation, and a loading line during navigation. The editor and compressor stay mounted when switching sections; reduced-motion preferences are respected.
 - Browser-local image/GIF compressor with bulk batches, individual/ZIP downloads, measured size targets, Discord emoji/sticker/avatar/banner/attachment presets with linked requirements, adjustable dimensions/quality/palettes/FPS/clips/backgrounds, real animated GIF/APNG exports, progress, cancellation and retry. Files remain on the device; see `docs/COMPRESSOR.md` for browser and size limits.
 - Custom ShareX profile auto-delete durations in hours or days, scoped to future profile-token uploads. Expiry overrides folder expiry defaults and keeps duplicate captures separate so existing images retain their original lifetime.

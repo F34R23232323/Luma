@@ -186,7 +186,7 @@ pub async fn create(
             "An image can retain up to 100 versions. Remove an old version first.",
         ));
     }
-    let used:i64=sqlx::query_scalar("SELECT ((SELECT COALESCE(sum(size),0) FROM images WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM image_versions WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM upload_sessions WHERE owner_id=$1 AND result IS NULL AND expires_at>now()))::bigint").bind(u.id).fetch_one(&mut *tx).await?;
+    let used:i64=sqlx::query_scalar("SELECT ((SELECT COALESCE(sum(size),0) FROM images WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM image_versions WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM files WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM upload_sessions WHERE owner_id=$1 AND result IS NULL AND expires_at>now()))::bigint").bind(u.id).fetch_one(&mut *tx).await?;
     if used + meta.size as i64 > quota {
         return Err(Error(
             StatusCode::PAYLOAD_TOO_LARGE,

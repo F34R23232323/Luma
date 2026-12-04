@@ -93,6 +93,13 @@ Generated from registered Axum handlers and typed request extractors. See [API.m
 | POST | `/api/v1/collections/{id}/images` | `organization_membership` |
 | GET | `/api/v1/domain-host` | `domains_host_info` |
 | GET | `/api/v1/domains` | `domains_list` |
+| GET | `/api/v1/files` | `files_list` |
+| POST | `/api/v1/files` | `files_upload` |
+| DELETE | `/api/v1/files/{id}` | `files_remove` |
+| GET | `/api/v1/files/{id}` | `files_get` |
+| GET | `/api/v1/files/{id}/content` | `files_content` |
+| DELETE | `/api/v1/files/{id}/share` | `files_revoke` |
+| POST | `/api/v1/files/{id}/share` | `files_share` |
 | GET | `/api/v1/folders` | `organization_folders` |
 | POST | `/api/v1/folders` | `organization_create_folder` |
 | GET | `/api/v1/folders/shared` | `spaces_shared_folders` |

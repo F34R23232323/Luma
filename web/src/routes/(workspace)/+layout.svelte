@@ -16,6 +16,7 @@
   import Upload from '#lib/Upload.svelte';
   import { pastedImages } from '#lib/clipboard.ts';
   import ImageStudio from '#lib/ImageStudio.svelte';
+  import Files from '#lib/Files.svelte';
   import Compressor from '#lib/Compressor.svelte';
   import Viewer from '#lib/Viewer.svelte';
   import Profiles from '#lib/Profiles.svelte';
@@ -75,7 +76,7 @@
   let page = $state<Page>(workspacePage(route.url.pathname));
   const pageTitle = $derived({
     dashboard: 'Dashboard', library: 'Unfiled images', editor: 'Image editor',
-    compressor: 'Compressor', favorites: 'Favorites', folders: 'Folders',
+    files: 'Files & Code', compressor: 'Compressor', favorites: 'Favorites', folders: 'Folders',
     collections: 'Collections', shares: 'Shared links', sharex: 'ShareX',
     analytics: 'Analytics', integrations: 'Integrations', requests: 'Upload requests',
     trash: 'Trash', settings: 'Settings', admin: 'Administration'
@@ -255,6 +256,7 @@
     ['library', 'grid', 'Unfiled images'],
     ['editor', 'blur', 'Image editor'],
     ['compressor', 'minimize', 'Compressor'],
+    ['files', 'folder', 'Files & Code'],
     ['favorites', 'star', 'Favorites'],
     ['folders', 'folder', 'Folders'],
     ['collections', 'collections', 'Collections'],
@@ -746,7 +748,7 @@
   function paste(e: ClipboardEvent) {
     if (
       page === 'editor' ||
-      page === 'compressor' ||
+      page === 'compressor' || page === 'files' ||
       uploading ||
       document.querySelector('[role="dialog"]')
     )
@@ -764,7 +766,7 @@
     e.preventDefault();
     dragDepth = 0;
     dropActive = false;
-    if (page === 'editor' || page === 'compressor') return;
+    if (page === 'files' || page === 'editor' || page === 'compressor') return;
     if (!user || !can('upload') || uploading) return;
     uploadFiles = Array.from(e.dataTransfer.files);
     uploading = true;
@@ -781,7 +783,7 @@
   onkeydown={keys}
   onpaste={paste}
   ondragenter={(e) => {
-    if (page === 'editor' || page === 'compressor') return;
+    if (page === 'files' || page === 'editor' || page === 'compressor') return;
     if (e.dataTransfer?.types.includes('Files') && user && !uploading) {
       e.preventDefault();
       dragDepth++;
@@ -992,6 +994,9 @@
       <main class="main-content" class:gallery-page={isGallery} class:page-enter-a={navigationTick % 2 === 1} class:page-enter-b={navigationTick > 0 && navigationTick % 2 === 0}>
         {#if can('library')}
           {#key user.id}
+            <div hidden={page !== 'files'}>
+              <Files active={page === 'files'} canUpload={can('upload')} canShare={can('share')} {refresh}/>
+            </div>
             <div hidden={page !== 'compressor'}>
               <Compressor active={page === 'compressor' && !uploading} />
             </div>

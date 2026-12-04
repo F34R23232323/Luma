@@ -6,6 +6,10 @@ Errors are JSON: `{"success":false,"error":"Human-readable message"}`. Status co
 
 | Method | Route | Contract |
 | --- | --- | --- |
+| GET/POST | `/files` | Private file inventory and multipart file/code uploads; [Files & Code contract](FILES.md) |
+| GET/DELETE | `/files/:id` | Owner/capability metadata read or owner permanent deletion |
+| GET/HEAD | `/files/:id/content` | Authorized original, single byte ranges, optional `token` and `download` |
+| POST/DELETE | `/files/:id/share` | Create/rotate `{days:1..365}` or revoke an owned file capability |
 | GET | `/auth/status` | Initialized state, application branding and upload bound |
 | POST | `/auth/setup` | `{name,email,password,setup_token}`; first account only |
 | POST | `/auth/login` | `{email,password}`; sets a session cookie |

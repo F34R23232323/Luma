@@ -34,3 +34,7 @@ Photo titles in the development library are editorial labels for the samples, no
 ## Country lookup test fixture
 
 `tests/GeoIP2-Country-Test.mmdb` is MaxMind's synthetic test database from https://github.com/maxmind/MaxMind-DB/tree/main/test-data . Its MIT and Apache notices are included as `tests/MAXMIND-LICENSE-MIT` and `tests/MAXMIND-LICENSE-APACHE`. Only compose.test.yaml loads it; production operators supply their own licensed country database. It is not used as real visitor geography in the main deployment.
+
+## Code studio dependencies
+
+Highlight.js 11.11.1 (BSD-3-Clause) provides locally bundled syntax highlighting. TypeScript (Apache-2.0, version pinned in the npm lockfile) provides local syntax parsing. Their license and third-party notices are distributed in `web/static/licenses/`. Code studio and shared-code previews show synthetic snippets and fictional accounts.

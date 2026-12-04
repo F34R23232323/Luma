@@ -7,6 +7,7 @@ mod community;
 mod config;
 mod domains;
 mod error;
+mod files;
 mod identity;
 mod insights;
 mod integrations;
@@ -145,6 +146,10 @@ async fn main() {
         .max_age(std::time::Duration::from_secs(600));
     let body_limit = app.config.uploads.max_file_bytes as usize + 1024 * 1024;
     let router=Router::new()
+ .route("/api/v1/files",get(files::list).post(files::upload))
+ .route("/api/v1/files/{id}",get(files::get).delete(files::remove))
+ .route("/api/v1/files/{id}/content",get(files::content))
+ .route("/api/v1/files/{id}/share",post(files::share).delete(files::revoke))
  .route("/api/v1/branding",get(branding::public)).route("/api/v1/brand-assets/{id}",get(branding::asset))
  .route("/api/v1/admin/branding",get(branding::get).put(branding::save).delete(branding::reset))
  .route("/api/v1/admin/branding/assets",get(branding::assets)).route("/api/v1/admin/branding/assets/{kind}",post(branding::upload)).route("/api/v1/admin/branding/asset/{id}",delete(branding::remove_asset))

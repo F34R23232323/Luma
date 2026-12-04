@@ -6,6 +6,14 @@ Desktop: **1440 × 960**. Mobile: **390 × 844**. Capture date: **27 November 20
 
 The library, list and filter previews were refreshed on **28 November 2026** for the Unfiled images view. [Images inside a folder](screenshots/folder-images.png) shows ShareX captures kept in their assigned folder. These four previews use synthetic data at 1440 × 960. To refresh only these views, set `LUMA_DOCS_GALLERY_ONLY=1` when running the screenshot command.
 
+## Files & Code — 4 December 2026
+
+Focused production-frontend captures use mocked API data, at 1440 × 1000 and 390 × 844. Reproduce them with the focused file UI tests described in [FILES.md](FILES.md).
+
+![Code studio](screenshots/code-studio.png)
+
+[Mobile code studio](screenshots/code-studio-mobile.png) · [Shared code viewer](screenshots/shared-code.png)
+
 ## Regenerate the tour
 
 From the repository root:

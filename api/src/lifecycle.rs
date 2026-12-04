@@ -489,6 +489,7 @@ pub async fn export(State(app): State<App>, h: HeaderMap) -> Result<Json<Value>>
     .await?;
     let mut records = serde_json::Map::new();
     for (name, query) in [
+        ("files", "SELECT to_jsonb(f)-'storage_key'-'share_hash' FROM files f WHERE owner_id=$1"),
         ("account_profile", "SELECT jsonb_build_object('username',username,'bio',bio,'created_at',created_at,'email_verified',email_verified,'approved',approved) FROM users WHERE id=$1"),
         ("sessions", "SELECT to_jsonb(s)-'token_hash' FROM sessions s WHERE user_id=$1"),
         ("passkeys", "SELECT jsonb_build_object('id',id,'name',name,'created_at',created_at,'last_used_at',last_used_at) FROM passkeys WHERE user_id=$1"),

@@ -413,7 +413,7 @@ pub async fn ingest_with_access(
         .fetch_optional(&mut *tx)
         .await?.ok_or_else(Error::missing)?;
     let used: i64 =
-        sqlx::query_scalar("SELECT ((SELECT COALESCE(sum(size),0) FROM images WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM image_versions WHERE owner_id=$1))::bigint")
+        sqlx::query_scalar("SELECT ((SELECT COALESCE(sum(size),0) FROM images WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM image_versions WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM files WHERE owner_id=$1))::bigint")
             .bind(owner)
             .fetch_one(&mut *tx)
             .await?;

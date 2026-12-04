@@ -409,7 +409,7 @@ pub async fn system(State(app): State<App>, h: HeaderMap) -> Result<Json<Value>>
     .await
     .unwrap_or(false);
     let (files, bytes) = cache_summary(&app, false).await?;
-    let totals:Value=sqlx::query_scalar("SELECT jsonb_build_object('accounts',(SELECT count(*) FROM users),'images',(SELECT count(*) FROM images),'storage',(SELECT COALESCE(sum(size),0) FROM images)+(SELECT COALESCE(sum(size),0) FROM image_versions),'bandwidth_month',(SELECT COALESCE(sum(bandwidth),0) FROM account_usage WHERE day>=date_trunc('month',current_date)::date))").fetch_one(&app.db).await?;
+    let totals:Value=sqlx::query_scalar("SELECT jsonb_build_object('accounts',(SELECT count(*) FROM users),'images',(SELECT count(*) FROM images),'storage',(SELECT COALESCE(sum(size),0) FROM images)+(SELECT COALESCE(sum(size),0) FROM image_versions)+(SELECT COALESCE(sum(size),0) FROM files),'bandwidth_month',(SELECT COALESCE(sum(bandwidth),0) FROM account_usage WHERE day>=date_trunc('month',current_date)::date))").fetch_one(&app.db).await?;
     Ok(Json(
         json!({"database":database,"redis":redis,"storage":storage,"provider":app.config.storage.provider,"cache_files":files,"cache_bytes":bytes,"processing":app.config.processing,"max_upload_bytes":app.config.uploads.max_file_bytes,"totals":totals,"analytics_dropped":app.analytics.dropped.load(std::sync::atomic::Ordering::Relaxed)}),
     ))

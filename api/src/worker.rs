@@ -66,7 +66,7 @@ pub async fn run(app: App) -> Result<()> {
                 .execute(&app.db)
                 .await?;
             if app.config.analytics.enabled && policy.analytics {
-                sqlx::query("INSERT INTO storage_samples(owner_id,day,bytes,images) SELECT u.id,current_date,(SELECT COALESCE(sum(size),0) FROM images WHERE owner_id=u.id)+(SELECT COALESCE(sum(size),0) FROM image_versions WHERE owner_id=u.id),(SELECT count(*) FROM images WHERE owner_id=u.id AND deleted_at IS NULL) FROM users u ON CONFLICT(owner_id,day) DO UPDATE SET bytes=excluded.bytes,images=excluded.images,sampled_at=now()").execute(&app.db).await?;
+                sqlx::query("INSERT INTO storage_samples(owner_id,day,bytes,images) SELECT u.id,current_date,(SELECT COALESCE(sum(size),0) FROM images WHERE owner_id=u.id)+(SELECT COALESCE(sum(size),0) FROM image_versions WHERE owner_id=u.id)+(SELECT COALESCE(sum(size),0) FROM files WHERE owner_id=u.id),(SELECT count(*) FROM images WHERE owner_id=u.id AND deleted_at IS NULL) FROM users u ON CONFLICT(owner_id,day) DO UPDATE SET bytes=excluded.bytes,images=excluded.images,sampled_at=now()").execute(&app.db).await?;
             }
             sqlx::query("DELETE FROM storage_samples WHERE day<current_date-$1::integer")
                 .bind(app.config.analytics.retention_days)
@@ -189,7 +189,7 @@ async fn collect_garbage(app: &App) -> Result<()> {
             .execute(&mut *tx)
             .await?;
         let used: bool =
-            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM images WHERE storage_key=$1 UNION ALL SELECT 1 FROM image_versions WHERE storage_key=$1)")
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM images WHERE storage_key=$1 UNION ALL SELECT 1 FROM image_versions WHERE storage_key=$1 UNION ALL SELECT 1 FROM files WHERE storage_key=$1)")
                 .bind(&key)
                 .fetch_one(&mut *tx)
                 .await?;

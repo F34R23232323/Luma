@@ -1,7 +1,7 @@
 import type { Page } from './types.ts';
 
 export const workspaceSections: readonly Page[] = [
-  'dashboard', 'library', 'editor', 'compressor', 'favorites', 'folders',
+  'files', 'dashboard', 'library', 'editor', 'compressor', 'favorites', 'folders',
   'collections', 'shares', 'sharex', 'analytics', 'integrations', 'requests',
   'trash', 'settings', 'admin'
 ];

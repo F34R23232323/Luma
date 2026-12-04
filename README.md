@@ -29,6 +29,7 @@ Luma brings your image library, ShareX uploads, editing tools and sharing contro
 | **Capture & upload** | Drag and drop, clipboard, folders, camera, resumable uploads, ZIP imports, guarded URL imports, and ShareX profiles with independent keys and routing. |
 | **Organize** | Grid, masonry and list views; folders, tags, favorites, ratings, pins, search filters, collections, duplicate detection, palettes and optional local OCR. |
 | **Edit & transform** | Zoom, compare, crop, resize, rotate, filters, layers, text, watermarks, blur, pixelation, redaction, versions and PNG/JPEG/WebP/GIF delivery. A dedicated browser editor supports saved projects and portable backups. |
+| **Files & Code** | Private documents, audio/video playback, code pastes with highlighting and syntax diagnostics, custom code themes and expiring share links. [Files guide](docs/FILES.md). |
 | **Compress in bulk** | Browser-local image and animated GIF/APNG compression, Discord emoji/sticker/profile presets, adjustable size/quality/frame settings, and individual or ZIP downloads. [Compressor guide](docs/COMPRESSOR.md). |
 | **Share on your terms** | Direct links, viewer pages, QR codes, embeds, revocable secure links, passwords, account restrictions, expiration, view/download limits and albums. |
 | **Connect your tools** | ShareX configuration exports, signed webhooks, API explorer, Python/TypeScript/PowerShell clients and a Flameshot uploader. |

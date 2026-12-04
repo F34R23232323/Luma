@@ -253,7 +253,17 @@ pub async fn token_guard(
         let (id, scopes, limit) = row.ok_or_else(Error::unauthorized)?;
         let method = req.method().as_str();
         let read = method == "GET" || method == "HEAD";
-        let needed = if path == "/api/v1/upload" || path.starts_with("/api/v1/uploads") {
+        let needed = if path.starts_with("/api/v1/files") {
+            if path.ends_with("/share") {
+                "shares:write".to_owned()
+            } else if read {
+                "images:read".to_owned()
+            } else if method == "DELETE" {
+                "images:delete".to_owned()
+            } else {
+                "upload".to_owned()
+            }
+        } else if path == "/api/v1/upload" || path.starts_with("/api/v1/uploads") {
             "upload".to_owned()
         } else if path == "/api/v1/analytics" && read {
             "stats:read".into()

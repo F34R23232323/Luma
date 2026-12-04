@@ -69,6 +69,13 @@ def extractor(signature,kind):
    if not depth:return signature[start:i]
  raise ValueError('Unclosed type')
 notes={
+ 'files.upload':'Exactly one multipart file field. Signature-checked PDF/ZIP/audio/video up to 20 MiB or UTF-8 code/text up to 256 KiB, subject to instance limits. Private by default. Uses upload scope and upload role permission; counts against shared storage/upload quotas and scanner policy.',
+ 'files.list':'Owner-only paginated file inventory. page is zero-based; up to 50 files plus a more flag. Uses images:read scope and library permission.',
+ 'files.get':'Owner session/token or valid token query capability. Returns safe metadata only. Uses images:read for personal tokens. Disabled owners, expired and revoked capabilities return 404.',
+ 'files.content':'Authorized original bytes, including single HTTP byte ranges (206); no-store and nosniff. Text/code is text/plain; PDF/ZIP always use attachment disposition. Uses images:read scope for personal tokens. Reauthorizes every request, including ranges and HEAD.',
+ 'files.share':'Owner-only create/rotate link, 1–365 days. Uses shares:write scope and share permission. Returns URL with secret in fragment once; only its hash is stored. Replacing the link revokes the old link.',
+ 'files.revoke':'Owner-only capability revocation. Uses shares:write scope and share permission.',
+ 'files.remove':'Owner-only permanent deletion and link revocation. Storage is queued for existing garbage collection. Uses images:delete scope and library permission.',
  'media.list':'Lists owned images across folders by default. Set unfiled=true to include only images without a folder; folder selects one exact folder. Filters apply before pagination and totals.',
  'media.upload':'Multipart field file. Profile bearer tokens apply live server-side routing and cannot override it through query parameters. Session or personal upload tokens use upload defaults.',
  'media.update':'Only the owner may change metadata. clear_folder removes membership; restore restores trash. Moderation blocks require a moderator to release.',
@@ -103,6 +110,7 @@ for match in re.finditer(r'\.route\("(/api/v1[^"]*)",(.*?)(?=\n?\s*\.route\(|\n\
   op={'operationId':operation,'summary':label,'description':desc.strip(),'tags':[tag],'security':[] if public else [{'session':[]},{'personalToken':[]}], 'parameters':[], 'responses':{'200':{'description':'Successful response','content':{'application/json':{'schema':schema(extractor(returns,'Json') or 'Value',module)}}},'default':{'description':'Structured error; private resources may deliberately return 404. See API.md for status codes.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Error'}}}}}}
   if path.startswith(('/account','/auth','/settings','/admin','/notifications')) and not public:op['security']=[{'session':[]}]
   if path=='/upload':op['security'].append({'profileToken':[]})
+  if module=='files' and handler in ['get','content']:op['security'].append({})
   for param in re.findall(r'\{(\w+)\}',path):op['parameters'].append({'name':param,'in':'path','required':True,'schema':{'type':'string'}})
   query=extractor(signature,'Query')
   if query:
@@ -114,7 +122,7 @@ for match in re.finditer(r'\.route\("(/api/v1[^"]*)",(.*?)(?=\n?\s*\.route\(|\n\
   if module+'.'+handler=='uploads.chunk':
    op['parameters'].append({'name':'Upload-Offset','in':'header','required':True,'schema':{'type':'integer','minimum':0}})
    op['requestBody']={'required':True,'content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}}
-  if path.endswith(('/archive','/preview','/qr')):
+  if path.endswith(('/archive','/preview','/qr','/content')):
    mime='application/zip' if path.endswith('/archive') else 'image/png' if path.endswith('/qr') else 'application/octet-stream'
    op['responses']['200']['content']={mime:{'schema':{'type':'string','format':'binary'}}}
   paths.setdefault(path,{})[method]=op;inventory.append((method,path,operation))

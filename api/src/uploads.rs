@@ -320,7 +320,7 @@ pub async fn start(
     let (count,reserved):(i64,i64)=sqlx::query_as("SELECT count(*),COALESCE(sum(size),0)::bigint FROM upload_sessions WHERE owner_id=$1 AND result IS NULL AND expires_at>now()").bind(u.id).fetch_one(&mut *tx).await?;
     let global:i64=sqlx::query_scalar("SELECT COALESCE(sum(size),0)::bigint FROM upload_sessions WHERE result IS NULL AND expires_at>now()").fetch_one(&mut *tx).await?;
     let used: i64 =
-        sqlx::query_scalar("SELECT ((SELECT COALESCE(sum(size),0) FROM images WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM image_versions WHERE owner_id=$1))::bigint")
+        sqlx::query_scalar("SELECT ((SELECT COALESCE(sum(size),0) FROM images WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM image_versions WHERE owner_id=$1)+(SELECT COALESCE(sum(size),0) FROM files WHERE owner_id=$1))::bigint")
             .bind(u.id)
             .fetch_one(&mut *tx)
             .await?;
