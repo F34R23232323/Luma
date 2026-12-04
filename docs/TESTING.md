@@ -2,7 +2,7 @@
 
 ## Compressor download formats — 2026-12-04 (Windows)
 
-All nine compressor Playwright regressions passed using local Chrome and mocked API data. New Custom and Discord attachment checks verify actual PNG/JPEG download signatures, matching filenames, identical bytes and extensions inside ZIPs, and format detection despite misleading input MIME/extension. Existing checks cover explicit WebP output, GIF/APNG animation, transparency, fitting and resource limits. `npm run check` passed with zero errors/warnings and `npm run build` passed with the existing large-client-chunk advisory. No backend behavior or visual layout changed; deployment and live Discord acceptance were not tested.
+All nine compressor Playwright regressions reported passing using local Chrome and mocked API data; the Windows runner then stalled during shutdown without returning a final exit status. New Custom and Discord attachment checks verify actual PNG/JPEG download signatures, matching filenames, identical bytes and extensions inside ZIPs, and format detection despite misleading input MIME/extension. Existing checks cover explicit WebP output, GIF/APNG animation, transparency, fitting and resource limits. `npm run check` passed with zero errors/warnings and `npm run build` passed with the existing large-client-chunk advisory. No backend behavior or visual layout changed; deployment and live Discord acceptance were not tested.
 
 ## Workspace routes and transitions — 2026-12-04 (Windows)
 
