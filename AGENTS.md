@@ -10,7 +10,7 @@ Read the current source before changing behavior. `docs/FEATURES.md` describes f
 
 | Path | Responsibility |
 | --- | --- |
-| `web/src/routes/+page.svelte` | Auth/setup and workspace navigation; many pages are stateful panels at `/`, not separate URL routes |
+| `web/src/routes/(workspace)/+layout.svelte` | Shared auth/setup and workspace state; sections have routes at `/workspace/[section]`, while `/` opens the library |
 | `web/src/lib/` | Library, viewer, editors, uploads, ShareX, analytics, sharing, admin, themes and reusable UI |
 | `web/src/lib/Compressor.svelte`, `compression*.ts` | Browser-local bulk compression, Discord presets, bounded worker, GIF/APNG encoders and ZIP downloads; see `docs/COMPRESSOR.md` |
 | `web/src/routes/` | Public viewer, albums, Explore, guest/request uploads, account actions, API explorer and status pages |

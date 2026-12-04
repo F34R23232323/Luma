@@ -195,6 +195,26 @@ async function navigate(page: Page, name: string) {
     .click();
 }
 
+test('workspace sections have direct URLs and follow browser history', async ({ page }) => {
+  const errors = await mockApp(page);
+  await navigate(page, 'Dashboard');
+  await expect(page).toHaveURL(/\/workspace\/dashboard$/);
+  await expect(page).toHaveTitle('Dashboard · Luma');
+  await navigate(page, 'Favorites');
+  await expect(page).toHaveURL(/\/workspace\/favorites$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/workspace\/dashboard$/);
+  await expect(page.locator('.breadcrumb strong')).toHaveText('Dashboard');
+  await page.goto('/workspace/compressor');
+  await expect(page.locator('.breadcrumb strong')).toHaveText('Compressor');
+  await expect(page).toHaveTitle('Compressor · Luma');
+  await page.goto('/workspace/library?folder=folder');
+  await expect(page.locator('.breadcrumb strong')).toHaveText('A folder with a long descriptive name');
+  await page.goto('/workspace/unknown');
+  await expect(page.getByText('This workspace page does not exist.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('gallery navigation hides old images throughout loading and ignores late responses', async ({
   page
 }) => {

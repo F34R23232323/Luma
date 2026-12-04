@@ -19,7 +19,9 @@ npm run screenshots
 
 The command starts isolated local services on ports **5175** and **18081**, captures the pages, renders the PNG logo, checks browser errors and horizontal overflow, and rewrites this gallery and its [manifest](screenshots/manifest.json). No database is required. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if using a separately installed compatible Chromium. Fixtures live in `web/tests/preview-data.mjs`; interactions live in `web/tests/documentation.capture.ts`. Do not point this harness at a live instance.
 
-Many workspace views are panels at `/`; their preview filenames are not application URLs. Administration screenshots include sections of the same long page. Optional community features are shown enabled in the fixtures. Status previews intentionally return their corresponding HTTP status codes.
+Workspace sections have URLs under `/workspace/`, while `/` opens the unfiled library. Preview filenames are not application URLs. Administration screenshots include sections of the same long page. Optional community features are shown enabled in the fixtures. Status previews intentionally return their corresponding HTTP status codes.
+
+The library, dashboard, favorites, trash, editor and mobile library previews were refreshed on **4 December 2026** with synthetic data. The transition itself is animated in the application and is not represented by these still images.
 
 ## Workspace and organization
 

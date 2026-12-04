@@ -1,6 +1,9 @@
 <script lang="ts">
   import { customSelect } from '#lib/custom-select.ts';
-  import { onMount, tick } from 'svelte';
+  import { workspacePage } from '#lib/workspace-routes.ts';
+  import { goto } from '$app/navigation';
+  import { page as route } from '$app/state';
+  import { onMount, tick, type Snippet } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import Icon from '#lib/Icon.svelte';
   import Avatar from '#lib/Avatar.svelte';
@@ -45,6 +48,7 @@
     type Page,
     type Share
   } from '#lib/types.ts';
+  let { children }: { children: Snippet } = $props();
   let appName = $derived($branding.name);
   let maxUploadMB = $state(20);
   let user = $state<User | null>(null);
@@ -62,7 +66,22 @@
   let transitionImage = $state('');
   let booting = $state(true);
   let bootError = $state('');
-  let page = $state<Page>('library');
+  const pageUrl = (next: Page, f = '', c = '') => {
+    const url = new URL(next === 'library' && !f && !c ? '/' : `/workspace/${next}`, route.url.origin);
+    if (f) url.searchParams.set('folder', f);
+    if (c) url.searchParams.set('collection', c);
+    return `${url.pathname}${url.search}`;
+  };
+  let page = $state<Page>(workspacePage(route.url.pathname));
+  const pageTitle = $derived({
+    dashboard: 'Dashboard', library: 'Unfiled images', editor: 'Image editor',
+    compressor: 'Compressor', favorites: 'Favorites', folders: 'Folders',
+    collections: 'Collections', shares: 'Shared links', sharex: 'ShareX',
+    analytics: 'Analytics', integrations: 'Integrations', requests: 'Upload requests',
+    trash: 'Trash', settings: 'Settings', admin: 'Administration'
+  }[page]);
+  let navigationTick = $state(0);
+  let navigating = $state(false);
   let galleryImages = $state<Media[]>([]);
   let galleryTotal = $state(0);
   let resultKey = $state('');
@@ -73,8 +92,8 @@
   let fetching = $state(false);
   let search = $state('');
   let searchInput = $state<HTMLInputElement>();
-  let folder = $state('');
-  let collection = $state('');
+  let folder = $state(route.url.searchParams.get('folder') || '');
+  let collection = $state(route.url.searchParams.get('collection') || '');
   let sort = $state('newest');
   let fileFormat = $state('');
   let visibility = $state('');
@@ -128,6 +147,7 @@
     folder = String(q.folder || '');
     collection = String(q.collection || '');
     page = q.trash ? 'trash' : q.favorite ? 'favorites' : 'library';
+    void goto(pageUrl(page, String(q.folder || ''), String(q.collection || '')));
     layout = mode;
     const blank = emptyAdvanced();
     for (const key of Object.keys(blank) as (keyof Filters)[]) {
@@ -306,6 +326,7 @@
             ? user.settings.recent_searches.map(String)
             : [];
           await refresh();
+          await loadSectionData(page);
         } catch (e) {
           if ((e as Error).message !== 'Please sign in to continue.')
             bootError = (e as Error).message;
@@ -326,7 +347,10 @@
       galleryImages = [];
       galleryTotal = 0;
       resultKey = '';
-      if (!allowedPage(page)) page = 'settings';
+      if (!allowedPage(page)) {
+        page = 'settings';
+        void goto(pageUrl('settings'), { replaceState: true });
+      }
       return;
     }
     const [f, c, s] = await Promise.all([
@@ -423,8 +447,46 @@
     ];
     pageNumber = 0;
   });
+  let lastRoute = `${route.url.pathname}${route.url.search}`;
+  $effect(() => {
+    const current = `${route.url.pathname}${route.url.search}`;
+    if (current === lastRoute) return;
+    lastRoute = current;
+    const next = workspacePage(route.url.pathname);
+    const nextFolder = route.url.searchParams.get('folder') || '';
+    const nextCollection = route.url.searchParams.get('collection') || '';
+    if (page === next && folder === nextFolder && collection === nextCollection) return;
+    navigationTick++;
+    page = allowedPage(next) ? next : 'settings';
+    folder = nextFolder;
+    collection = nextCollection;
+    search = '';
+    advanced = emptyAdvanced();
+    fileFormat = '';
+    visibility = '';
+    source = '';
+    selected = [];
+    mobileNav = false;
+    context = null;
+    void loadSectionData(page);
+  });
+  async function loadSectionData(next: Page) {
+    if (next === 'shares') shares = await api<Share[]>('/shares');
+    if (next === 'admin') {
+      try {
+        [admin, health] = await Promise.all([
+          api<typeof admin>('/admin'),
+          api('/health').then(() => true)
+        ]);
+      } catch (e) {
+        toast((e as Error).message);
+      }
+    }
+  }
   async function go(next: Page, f = '', c = '') {
     if (!allowedPage(next)) next = 'settings';
+    const destination = pageUrl(next, f, c);
+    const changed = `${route.url.pathname}${route.url.search}` !== destination;
     page = next;
     folder = f;
     collection = c;
@@ -437,17 +499,16 @@
     selected = [];
     mobileNav = false;
     context = null;
-    if (next === 'shares') shares = await api<Share[]>('/shares');
-    if (next === 'admin') {
+    if (changed) {
+      navigationTick++;
+      navigating = true;
       try {
-        [admin, health] = await Promise.all([
-          api<typeof admin>('/admin'),
-          api('/health').then(() => true)
-        ]);
-      } catch (e) {
-        toast((e as Error).message);
+        await goto(destination);
+      } finally {
+        navigating = false;
       }
     }
+    await loadSectionData(next);
   }
   function choose(m: Media, index: number, e: MouseEvent) {
     if (e.shiftKey) {
@@ -711,7 +772,7 @@
 </script>
 
 <svelte:head>
-  <title>{appName} — Your visual space</title><meta
+  <title>{pageTitle} · {appName}</title><meta
     name="description"
     content={$branding.description}
   />
@@ -773,6 +834,7 @@
       <nav aria-label="Main navigation">
         {#each nav.filter(([key]) => allowedPage(key)) as [key, icon, label]}<button
             class:active={page === key && !folder && !collection}
+            aria-current={page === key && !folder && !collection ? 'page' : undefined}
             onclick={() => go(key)}
           >
             <Icon name={icon} size={18} /><span>
@@ -794,6 +856,7 @@
         <nav class="folder-nav" aria-label="Folders">
           {#each folders.slice(0, 8) as f}<button
               class:active={folder === f.id}
+              aria-current={folder === f.id ? 'page' : undefined}
               style:padding-left={f.parent_id ? '27px' : '12px'}
               onclick={() => go('library', f.id)}
               ondragover={(e) => e.preventDefault()}
@@ -822,6 +885,7 @@
       <nav aria-label="Tools">
         {#if authOptions.upload_requests && can('share') && can('upload')}<button
             class:active={page === 'requests'}
+            aria-current={page === 'requests' ? 'page' : undefined}
             onclick={() => go('requests')}
           >
             <Icon name="folderplus" /><span>Upload requests</span>
@@ -829,19 +893,21 @@
         {#if authOptions.explore}<a class="nav-explore" href="/explore">
             <Icon name="globe" /><span>Public Explore</span>
           </a>{/if}
-        {#if can('upload')}<button class:active={page === 'sharex'} onclick={() => go('sharex')}>
+        {#if can('upload')}<button class:active={page === 'sharex'} aria-current={page === 'sharex' ? 'page' : undefined} onclick={() => go('sharex')}>
             <Icon name="camera" /><span>ShareX integration</span>
           </button>{/if}{#if can('library')}<button
             class:active={page === 'analytics'}
+            aria-current={page === 'analytics' ? 'page' : undefined}
             onclick={() => go('analytics')}
           >
             <Icon name="analytics" /><span>Analytics</span>
           </button><button
             class:active={page === 'integrations'}
+            aria-current={page === 'integrations' ? 'page' : undefined}
             onclick={() => go('integrations')}
           >
             <Icon name="code" /><span>Integrations</span>
-          </button><button class:active={page === 'trash'} onclick={() => go('trash')}>
+          </button><button class:active={page === 'trash'} aria-current={page === 'trash' ? 'page' : undefined} onclick={() => go('trash')}>
             <Icon name="trash" /><span>Trash</span>{#if stats?.summary.trash}<span
                 class="nav-count"
               >
@@ -873,7 +939,7 @@
         </div>
       </div>
     </aside>
-    <div class="main-shell">
+    <div class="main-shell" class:navigating>
       <header class="topbar">
         <div class="breadcrumb">
           <button
@@ -885,25 +951,7 @@
           </button><Icon name="panel" size={17} /><span class="crumb-separator">/</span><span>
             Workspace
           </span><span class="crumb-separator">/</span><strong>
-            {folderObject?.name ||
-              collectionObject?.name ||
-              {
-                dashboard: 'Dashboard',
-                library: 'Unfiled images',
-                editor: 'Image editor',
-                compressor: 'Compressor',
-                favorites: 'Favorites',
-                folders: 'Folders',
-                collections: 'Collections',
-                shares: 'Shared links',
-                sharex: 'ShareX',
-                analytics: 'Analytics',
-                integrations: 'Integrations',
-                requests: 'Upload requests',
-                trash: 'Trash',
-                settings: 'Settings',
-                admin: 'Administration'
-              }[page]}
+            {folderObject?.name || collectionObject?.name || pageTitle}
           </strong>
         </div>
         <div class="topbar-right">
@@ -941,7 +989,7 @@
           </button>
         </div>
       </header>
-      <main class="main-content" class:gallery-page={isGallery}>
+      <main class="main-content" class:gallery-page={isGallery} class:page-enter-a={navigationTick % 2 === 1} class:page-enter-b={navigationTick > 0 && navigationTick % 2 === 0}>
         {#if can('library')}
           {#key user.id}
             <div hidden={page !== 'compressor'}>
@@ -2042,3 +2090,4 @@
       {toast}
       canUpload={!!user && (user.permissions.includes('*') || user.permissions.includes('upload'))}
     />{/key}{/if}
+{@render children()}

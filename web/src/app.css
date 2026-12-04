@@ -737,6 +737,37 @@ small {
 .main-shell {
   margin-left: 244px;
 }
+.main-shell.navigating .topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  transform-origin: left;
+  animation: workspace-loading 0.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes workspace-loading {
+  0% { transform: scaleX(0.12); opacity: 0.4; }
+  60% { transform: scaleX(0.75); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0.3; }
+}
+.main-content.page-enter-a {
+  animation: workspace-enter-a var(--motion-time, 0.35s) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.main-content.page-enter-b {
+  animation: workspace-enter-b var(--motion-time, 0.35s) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes workspace-enter-a {
+  from { opacity: 0; transform: translateY(12px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes workspace-enter-b {
+  from { opacity: 0; transform: translateY(12px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
 .topbar {
   height: 71px;
   border-bottom: 1px solid var(--line-soft);

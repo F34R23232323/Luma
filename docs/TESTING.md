@@ -1,5 +1,11 @@
 # Verification record
 
+## Workspace routes and transitions — 2026-12-04 (Windows)
+
+`npm run check` passed with zero errors and warnings; `npm run build` passed with the existing large-client-chunk advisory. A focused Playwright UI check against mocked API data and local Chrome passed, covering direct section URLs, back navigation, folder URLs and invalid sections. This does not verify a live deployment or backend integrations.
+
+The 31-test UI suite passed 30 checks; one editor pixel test hit its 45-second timeout during the run and passed when rerun alone. The full synthetic screenshot tour passed on its first run, but captured the Trash gallery while its loading skeleton was visible. The capture now waits for gallery loading; a second run reached setup step 7 before a Windows file write error interrupted it. Relevant workspace previews were refreshed and inspected. Other tour images were retained from the prior capture.
+
 ## Browser-local bulk compressor — 2026-11-28 (Windows)
 
 All **30 isolated Chrome UI regressions passed**, including seven compressor workflows. The seven compressor tests also passed against the **production Node build**, exercising the bundled worker under the application's CSP. They verify real PNG/JPEG/WebP/GIF/APNG bytes, GIF palette/LZW decoding on noisy images, distinct animated frames and timing, exact sticker dimensions, APNG input/output, clip/frame-rate handling, explicit still conversion, transparent padding/JPEG matte, target failures and automatic fitting, ZIP entries/CRC checks, batch persistence between panels, per-file failures/retry/cancellation, 50-file/20-MiB admission, dimension rejection, mobile overflow and an axe scan of the compressor. Compression tests recorded no API writes.
