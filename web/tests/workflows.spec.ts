@@ -19,7 +19,7 @@ test('real upload, favorite, viewer transforms, metadata, trash and restore', as
   page.on('pageerror', (e) => errors.push(e.message));
   await page.getByRole('button', { name: 'Upload images', exact: false }).first().click();
   await page
-    .getByLabel('Choose images or ZIP archives')
+    .getByLabel('Choose images, videos, audio, PDFs or ZIP archives')
     .setInputFiles({ name: 'browser-workflow.png', mimeType: 'image/png', buffer: png });
   await page
     .getByRole('dialog')

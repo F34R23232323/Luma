@@ -1,5 +1,11 @@
 # Verification record
 
+## Main-dialog MP4 uploads — 2026-12-05
+
+`npm --prefix web run check` passed with zero errors/warnings; the production build passed with the existing large-client-chunk advisories. Four focused Playwright checks passed against the production frontend and mocked API responses in local Chrome: MP4 picker upload, workspace drag-and-drop with an uppercase extension and empty MIME type, existing image destination defaults, and clipboard image uploads. The MP4 checks assert multipart bytes reach `/api/v1/files` without image options or image-session creation, and that completed files offer Files & Code rather than a public image URL. The synthetic upload preview was refreshed and visually inspected.
+
+This fixes frontend routing; API signature checks, quota/scanning, storage and the 20 MiB ceiling are unchanged. Real backend uploads, video codec playback, the complete browser suite and deployment were not newly tested. Local isolated fixture/preview ports were 28083/5178. No production service or data was used.
+
 ## VS Code-style code editor — 2026-12-04
 
 All **four focused Files & Code Playwright tests passed** against the production frontend with mocked API responses and local Chrome. Coverage includes persistent line numbers, wrapped-line gutter alignment on a visible mobile editor, a 150-line document, indentation/outdent, undo/redo, search/replace, go-to-line, font sizing, keyboard focus escape, workspace shortcut isolation, diagnostics, draft retention, sharing and read-only code. Desktop, mobile and shared-code screenshots were refreshed and visually inspected. CodeMirror virtualizes offscreen content; the mobile alignment check scrolls the editor into view before measuring it.

@@ -50,6 +50,7 @@
     session?: string;
     xhr?: XMLHttpRequest;
     url?: string;
+    fileId?: string;
     results?: { filename: string; success: boolean; error?: string; image?: { url: string } }[];
     options?: Options;
   };
@@ -148,6 +149,8 @@
   let eta = $derived(speed > 0 ? Math.ceil((total - transferred) / speed) : 0);
   const intent = (item: Item) => item.intent;
   const archive = (item: Item) => item.file.name.toLowerCase().endsWith('.zip');
+  const mediaFile = (item: Item) => /\.(mp4|m4v|webm|mp3|m4a|wav|ogg|opus|flac|pdf)$/i.test(item.file.name);
+  const limit = (item: Item) => mediaFile(item) ? Math.min(20, maxUploadMB) : maxUploadMB;
   function snapshot(): Options {
     return {
       ...options,
@@ -225,13 +228,13 @@
     endpoint: string,
     body: Blob | FormData,
     chunkOffset?: number
-  ): Promise<{ offset: number; results?: NonNullable<Item['results']> }> {
+  ): Promise<{ offset: number; id?: string; results?: NonNullable<Item['results']> }> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       item.xhr = xhr;
       const started = performance.now();
       xhr.open(chunkOffset === undefined ? 'POST' : 'PATCH', endpoint);
-      xhr.timeout = archive(item) ? 300000 : 60000;
+      xhr.timeout = archive(item) || mediaFile(item) ? 300000 : 60000;
       if (chunkOffset !== undefined) {
         xhr.setRequestHeader('Upload-Offset', String(chunkOffset));
         xhr.setRequestHeader('Content-Type', 'application/octet-stream');
@@ -244,7 +247,7 @@
               : chunkOffset + e.loaded;
           item.progress = Math.min(100, (loaded / item.file.size) * 100);
           item.speed = e.loaded / Math.max(0.1, (performance.now() - started) / 1000);
-          if (e.loaded === e.total && archive(item)) item.state = 'processing';
+          if (e.loaded === e.total && (archive(item) || mediaFile(item))) item.state = 'processing';
         }
       };
       xhr.onload = () => {
@@ -274,8 +277,18 @@
       if (path.includes('/')) item.options.relative_path = path.slice(0, path.lastIndexOf('/'));
     }
     try {
-      if (item.file.size > maxUploadMB * 1024 ** 2)
-        throw new UploadError(`File exceeds ${maxUploadMB} MB limit.`, 413);
+      if (item.file.size > limit(item) * 1024 ** 2)
+        throw new UploadError(`File exceeds ${limit(item)} MiB limit.`, 413);
+      if (mediaFile(item)) {
+        const body = new FormData();
+        body.append('file', item.file);
+        const result = await transfer(item, '/api/v1/files', body);
+        if (!result.id) throw new UploadError('The server did not return a saved file. Please refresh Files & Code before retrying.');
+        item.fileId = result.id;
+        item.state = 'done';
+        item.progress = 100;
+        return;
+      }
       if (archive(item)) {
         const body = new FormData();
         body.append('options', JSON.stringify(item.options));
@@ -487,16 +500,16 @@
       }}
     >
       <div class="upload-orb"><Icon name="cloud" size={30} /></div>
-      <h3>Drop images here</h3>
+      <h3>Drop images or media here</h3>
       <p>or <span>browse files</span> to get started</p>
-      <small>JPG, PNG, WebP, GIF, BMP, TIFF, ICO, ZIP · Up to {maxUploadMB} MB each</small>
+      <small>Images and ZIP imports · Up to {maxUploadMB} MiB each<br />MP4, M4V, WebM, audio and PDF · Up to {Math.min(20, maxUploadMB)} MiB each</small>
     </div>
     <input
       class="visually-hidden"
       type="file"
-      aria-label="Choose images or ZIP archives"
+      aria-label="Choose images, videos, audio, PDFs or ZIP archives"
       multiple
-      accept="image/*,.zip"
+      accept="image/*,.zip,.mp4,.m4v,.webm,.mp3,.m4a,.wav,.ogg,.opus,.flac,.pdf"
       bind:this={input}
       onchange={() => {
         add(input.files);
@@ -570,6 +583,7 @@
         <Icon name="camera" size={15} />Take photo
       </button><span>Paste with Ctrl+V / ⌘V. Folders keep their structure.</span>
     </div>
+    <p class="muted">Videos, audio and PDFs save privately in Files &amp; Code. The image settings below do not apply to them. Create share links from Files &amp; Code after uploading.</p>
     <div class="form-grid">
       <label>
         Destination folder<select
@@ -744,8 +758,8 @@
       private camera metadata, including location when present
     </label>
     <p class="form-hint">
-      <Icon name="shield" size={14} />Metadata is removed from delivered files. Library originals
-      stay unchanged when you apply effects. Paused uploads expire after 24 hours.
+      <Icon name="shield" size={14} />Metadata is removed from delivered images. Videos, audio and PDFs retain their original bytes and metadata. Image originals
+      stay unchanged when you apply effects. Paused image uploads expire after 24 hours.
     </p>
     {#if error}<p class="inline-error" role="alert">
         {error}
@@ -765,7 +779,7 @@
             {speed
               ? `${bytes(speed)}/s · about ${eta < 60 ? `${eta}s` : `${Math.ceil(eta / 60)}m`} left`
               : active
-                ? 'Processing images…'
+                ? 'Processing uploads…'
                 : 'Ready when you are'}
           </span>
         </div>
@@ -801,7 +815,8 @@
                     </p>{/each}
                 </details>{/if}
             </div>
-            {#if item.state === 'done' && item.url}<button
+            {#if item.state === 'done' && item.fileId}<a class="text-button" href="/workspace/files" onclick={dismiss}>Open Files & Code</a>
+            {:else if item.state === 'done' && item.url}<button
                 class="icon-button"
                 aria-label="Copy uploaded image URL"
                 onclick={async () => {
@@ -811,7 +826,7 @@
               >
                 <Icon name="copy" />
               </button>
-            {:else if item.state === 'uploading' && !archive(item)}<button
+            {:else if item.state === 'uploading' && !archive(item) && !mediaFile(item)}<button
                 class="text-button"
                 onclick={() => pause(item)}
               >
@@ -845,7 +860,7 @@
     >
       <Icon name={running ? 'loader' : 'upload'} class={running ? 'spin' : ''} />{running
         ? 'Uploading…'
-        : 'Upload images'}
+        : queue.some(mediaFile) ? 'Upload files' : 'Upload images'}
     </button>
   </div>
 </Modal>

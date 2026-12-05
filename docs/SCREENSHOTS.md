@@ -63,6 +63,10 @@ Added **28 November 2026** using synthetic artwork and real browser-local compre
 
 ## Editing, uploads and sharing
 
+The main upload dialog accepts videos, audio and PDFs alongside images. This synthetic preview shows an MP4 saved through the private file endpoint (5 December 2026).
+
+[![MP4 upload in the main dialog](screenshots/media-upload.png)](screenshots/media-upload.png)
+
 | Shared links | ShareX integration |
 | --- | --- |
 | [![Shared links](screenshots/shared-links.png)](screenshots/shared-links.png) | [![ShareX integration](screenshots/sharex-integration.png)](screenshots/sharex-integration.png) |

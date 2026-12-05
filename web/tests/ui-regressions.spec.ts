@@ -867,6 +867,53 @@ async function mockUploads(page: Page) {
   await page.route('**/api/v1/uploads', (route) => route.fulfill({ json: [] }));
 }
 
+for (const entry of ['picker', 'drop'] as const) {
+  test(`MP4 ${entry} uploads use the private files endpoint`, async ({ page }) => {
+    const errors = await mockApp(page);
+    await mockUploads(page);
+    const posted: string[] = [];
+    await page.route('**/api/v1/files', async (route) => {
+      expect(route.request().method()).toBe('POST');
+      const body = route.request().postDataBuffer()!;
+      expect(body.toString()).toContain('clip.MP4');
+      expect(body.toString()).toContain('ftypmp42');
+      expect(body.toString()).not.toContain('name="options"');
+      posted.push(route.request().url());
+      await route.fulfill({ json: { id: '11111111-1111-4111-8111-111111111111' } });
+    });
+    await page.route('**/api/v1/uploads', async (route) => {
+      expect(route.request().method()).toBe('GET');
+      await route.fulfill({ json: [] });
+    });
+    await navigate(page, 'Dashboard');
+    if (entry === 'picker') {
+      await page.keyboard.press('u');
+      const input = page.getByLabel('Choose images, videos, audio, PDFs or ZIP archives');
+      await expect(input).toHaveAttribute('accept', /\.mp4/);
+      await input.setInputFiles({ name: 'clip.MP4', mimeType: 'video/mp4', buffer: Buffer.from('\0\0\0\x18ftypmp42') });
+    } else {
+      await page.evaluate(() => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File(['\0\0\0\x18ftypmp42'], 'clip.MP4', { type: '' }));
+        window.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      });
+    }
+    const dialog = page.getByRole('dialog', { name: 'Add to your library' });
+    await expect(dialog.getByText('clip.MP4', { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/Videos, audio and PDFs save privately/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Upload files', exact: true }).click();
+    await expect(dialog.getByText('1 of 1 uploaded')).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Open Files & Code' })).toBeVisible();
+    await expect(dialog.getByLabel('Copy uploaded image URL')).toHaveCount(0);
+    expect(posted).toHaveLength(1);
+    if (entry === 'picker') {
+      await page.setViewportSize({ width: 1440, height: 1600 });
+      await dialog.screenshot({ path: '../docs/screenshots/media-upload.png' });
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
 test('dashboard uploads ignore saved destinations and explicit folder uploads keep theirs', async ({
   page
 }) => {

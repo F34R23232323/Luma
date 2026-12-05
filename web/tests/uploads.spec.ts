@@ -62,7 +62,7 @@ test('upload survives a page refresh and resumes without retransmitting its comm
     await expect(page.getByRole('heading', { name: 'Your creative space.' })).toBeVisible();
     await page.keyboard.press('u');
     await page
-      .getByLabel('Choose images or ZIP archives')
+      .getByLabel('Choose images, videos, audio, PDFs or ZIP archives')
       .setInputFiles({ name: 'resumable.png', mimeType: 'image/png', buffer: fileData });
     let signal: () => void = () => {};
     const blocked = new Promise<void>((r) => (signal = r));

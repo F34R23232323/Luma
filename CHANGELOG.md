@@ -17,6 +17,8 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Added
 
+- Fixed MP4 and other supported media/PDF uploads from the main Upload dialog and workspace drag-and-drop: files now save privately in Files & Code instead of entering the image processor.
+
 - Upgraded Code Studio to a VS Code-style editing surface: persistent line numbers in editable and shared views (including wrapped code), inline highlighting, active lines/brackets, indentation, undo/redo, find/replace, go-to-line, folding for supported modes and a cursor status bar.
 
 - Files & Code workspace with private PDF/ZIP, audio/video uploads, seeking, and UTF-8 code pastes; highlighted previews, customizable themes, JS/TS/JSON syntax diagnostics, editable copies, original downloads, and expiring/revocable share links. File storage participates in existing quotas, scanning and backups. See `docs/FILES.md`.
