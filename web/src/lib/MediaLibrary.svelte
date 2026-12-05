@@ -1,7 +1,7 @@
 <script lang="ts">
   import { bytes } from './types';
   import { fileContent, type WorkspaceFile } from './files';
-  import FilePreview from './FilePreview.svelte';
+  import FileWorkspace from './FileWorkspace.svelte';
   import Modal from './Modal.svelte';
   let {
     search = '',
@@ -131,22 +131,35 @@
       </span><button disabled={!more || loading} onclick={() => page++}>Next files</button>
     </nav>{/if}
 </section>
-{#if selected}<Modal title={selected.filename} close={() => (selected = null)} wide>
-    <FilePreview file={selected} />
-    <div class="viewer-actions">
-      {#if selected.kind === 'video'}<button
-          class="button primary"
-          onclick={() => {
-            const f = selected!;
-            selected = null;
-            editVideo(f);
-          }}
-        >
-          Edit video / make GIF
-        </button>{/if}<a class="button" href={`/workspace/files?file=${selected.id}`}>
-        Manage sharing
-      </a>
-    </div>
+{#if selected}<Modal
+    title={selected.filename}
+    close={() => (selected = null)}
+    wide
+    class="file-workspace-modal"
+  >
+    <FileWorkspace file={selected}>
+      {#snippet actions()}
+        {#if selected?.kind === 'video'}<button
+            class="button"
+            onclick={() => {
+              const file = selected!;
+              selected = null;
+              editVideo(file);
+            }}
+          >
+            Edit video / make GIF
+          </button>{/if}
+        {#if selected?.kind === 'code'}<a
+            class="button"
+            href={'/workspace/files?file=' + selected.id}
+          >
+            Open code studio
+          </a>{/if}
+      {/snippet}
+      {#snippet inspector()}
+        <a class="button" href={'/workspace/files?file=' + selected?.id}>Manage sharing</a>
+      {/snippet}
+    </FileWorkspace>
   </Modal>{/if}
 
 <style>
@@ -259,10 +272,9 @@
     margin: 15px 0;
     font-size: 12px;
   }
-  .viewer-actions {
-    display: flex;
-    gap: 12px;
-    margin: 20px;
+  :global(.modal.file-workspace-modal) {
+    width: min(1400px, 96vw);
+    max-width: 1400px;
   }
   .empty {
     padding: 15px 0;

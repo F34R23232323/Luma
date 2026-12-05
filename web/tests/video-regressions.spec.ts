@@ -80,10 +80,11 @@ test('library video opens editor, exports a real trimmed GIF, saves privately an
   await page.goto('/');
   await expect(
     page.getByRole('button', { name: 'Open Violet horizon', exact: true })
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole('button', { name: 'Open media motion.mp4' })).toBeVisible();
   await page.screenshot({ path: '../docs/screenshots/media-library.png', fullPage: true });
-  await page.getByRole('button', { name: 'Edit / make GIF', exact: true }).click();
+  await page.getByRole('button', { name: 'Open media motion.mp4' }).click();
+  await page.getByRole('dialog', { name: 'motion.mp4' }).getByRole('button', { name: 'Edit video / make GIF', exact: true }).click();
   const editor = page.getByRole('region', { name: 'Video editor', exact: true });
   await expect(editor.getByText('motion.mp4', { exact: false })).toBeVisible();
   await editor.getByLabel('Video clip start').fill('0.5');
@@ -144,7 +145,7 @@ test('library video opens editor, exports a real trimmed GIF, saves privately an
   await page.screenshot({ path: '../docs/screenshots/video-editor.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await page.evaluate(() => window.document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: '../docs/screenshots/video-editor-mobile.png', fullPage: true });
   await editor.getByRole('button', { name: 'Capture PNG frame' }).click();
   await expect(editor.getByRole('button', { name: 'Download PNG' })).toBeVisible();
@@ -161,6 +162,15 @@ test('media library shows audio and documents, previews safely and searches file
   await page.getByRole('button', { name: 'Open media soundtrack.wav' }).click();
   const audio = page.getByRole('dialog', { name: 'soundtrack.wav' });
   await expect(audio.locator('audio')).toHaveAttribute('src', /22222222.*content/);
+  await expect(audio.getByRole('complementary', { name: 'File details' })).toBeVisible();
+  await audio.getByRole('button', { name: 'Details', exact: true }).click();
+  await expect(audio.getByRole('complementary', { name: 'File details' })).toHaveCount(0);
+  await audio.getByRole('button', { name: 'Details', exact: true }).click();
+  await page.screenshot({ path: '../docs/screenshots/file-workspace.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => window.document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await audio.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: '../docs/screenshots/file-workspace-mobile.png', fullPage: true });
   await audio.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await page.getByRole('button', { name: 'Open media notes.pdf' }).click();
   const document = page.getByRole('dialog', { name: 'notes.pdf' });

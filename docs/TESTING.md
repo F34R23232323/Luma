@@ -1,5 +1,11 @@
 # Verification record
 
+## Shared non-image workspace UI — 2026-12-05
+
+Svelte checks passed with zero errors/warnings and the production build passed with the existing large-client-chunk advisory. Five focused local Chrome cases reported passing against mocked API data: code editing/draft diagnostics, private paste sharing/revocation, public code viewing, audio/PDF previews with inspector toggling and mobile overflow, and video toolbar navigation through actual GIF export/private-upload requests and PNG frame handoff. The video case needed a longer initial library-ready wait on this Windows runner. Each browser run stalled during teardown after reporting case results and was stopped; these are individual passing case results, not clean runner exits.
+
+New desktop/mobile file workspace screenshots were captured with fictional data and visually inspected. No backend, authorization, format admission or storage behavior changed. PDF/ZIP remain attachment-only, audio remains playback-only, and video/code retain their existing editing tools. Backend integration, other browsers and deployment were not newly verified.
+
 ## Media library and video conversion — 2026-12-05
 
 All **43 isolated UI cases passed across the full development-server run and two targeted reruns**. The full run passed 41 cases; a cold Vite dependency reload interrupted the first code-diagnostics check, and the new audio fixture initially omitted valid WAV bytes. Both passed after warmup and fixture correction. Earlier production-suite attempts exposed runner-only issues (missing touch configuration, a stale modal-close selector and an existing test that imports source directly); these were corrected or run on the expected development server.

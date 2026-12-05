@@ -2,7 +2,11 @@
   import CodeStudio from './CodeStudio.svelte';
   import { fileContent, type WorkspaceFile } from './files.ts';
   import { bytes } from './types.ts';
-  let { file, token = '' }: { file: WorkspaceFile; token?: string } = $props();
+  let {
+    file,
+    token = '',
+    showDownload = true
+  }: { file: WorkspaceFile; token?: string; showDownload?: boolean } = $props();
   let source = $state('');
   let error = $state('');
   let loading = $state(false);
@@ -57,7 +61,9 @@
       <p>{bytes(file.size)} · Original file, ready to download.</p>
       <p>Documents are downloaded without running embedded content in Luma.</p>
     </div>{/if}
-  <a class="download" href={fileContent(file.id, token, true)}>Download {file.filename}</a>
+  {#if showDownload}<a class="download" href={fileContent(file.id, token, true)}>
+      Download {file.filename}
+    </a>{/if}
 </div>
 
 <style>

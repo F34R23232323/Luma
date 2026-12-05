@@ -8,6 +8,10 @@ After a file upload, **Done** opens a completed file directly in the main Media 
 
 ## Formats and limits
 
+Files opened from the media library or Files & Code use the same editor-style layout: a top action toolbar, original preview stage and collapsible **Details** inspector. The inspector shows format, size, creation date and access status; Files & Code also places sharing and deletion controls there. Video opens the video/GIF editor, and code offers editing as a new paste. Audio supports playback, while PDF and ZIP remain download-only. Image painting, cropping and filters do not apply to these originals.
+
+[Desktop file workspace](screenshots/file-workspace.png) · [Mobile file workspace](screenshots/file-workspace-mobile.png). These previews use synthetic data.
+
 | Input | Delivery |
 | --- | --- |
 | UTF-8 text or code with any filename extension | Escaped text, syntax-highlighted preview and original download; 256 KiB maximum |

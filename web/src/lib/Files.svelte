@@ -1,6 +1,6 @@
 <script lang="ts">
   import CodeStudio from './CodeStudio.svelte';
-  import FilePreview from './FilePreview.svelte';
+  import FileWorkspace from './FileWorkspace.svelte';
   import { fileContent, type WorkspaceFile } from './files.ts';
   import { api, bytes, copy, date } from './types.ts';
   import Icon from './Icon.svelte';
@@ -12,7 +12,15 @@
     revision = 0,
     openFileId = '',
     editVideo = () => {}
-  }: { active?: boolean; canUpload?: boolean; canShare?: boolean; refresh?: () => void; revision?: number; openFileId?: string; editVideo?: (file: WorkspaceFile) => void } = $props();
+  }: {
+    active?: boolean;
+    canUpload?: boolean;
+    canShare?: boolean;
+    refresh?: () => void;
+    revision?: number;
+    openFileId?: string;
+    editVideo?: (file: WorkspaceFile) => void;
+  } = $props();
   let files = $state<WorkspaceFile[]>([]);
   let more = $state(false);
   let page = $state(0);
@@ -85,10 +93,18 @@
     selected = null;
     link = '';
     deleting = false;
-    void api<WorkspaceFile>(`/files/${encodeURIComponent(id)}`, 'GET', undefined, { cache: 'no-store' })
-      .then((file) => { if (current) selected = file; })
-      .catch((e) => { if (current) error = (e as Error).message; });
-    return () => { current = false; };
+    void api<WorkspaceFile>(`/files/${encodeURIComponent(id)}`, 'GET', undefined, {
+      cache: 'no-store'
+    })
+      .then((file) => {
+        if (current) selected = file;
+      })
+      .catch((e) => {
+        if (current) error = (e as Error).message;
+      });
+    return () => {
+      current = false;
+    };
   });
   async function upload(file: File) {
     busy = true;
@@ -285,54 +301,65 @@
       <h2>{selected.filename}</h2>
       <span>{bytes(selected.size)} · {date(selected.created_at)}</span>
     </div>
-    {#if selected.kind === 'code' && canUpload}
-      <button disabled={busy} onclick={revise}>Edit as new paste</button>
-    {/if}
-    <FilePreview file={selected} />
-    {#if selected.kind === 'video'}<button class="primary" onclick={() => editVideo(selected!)}>Edit video / make GIF</button>{/if}
-    <div class="share-panel">
-      <div>
-        <h3>{selected.shared ? 'Sharing is enabled' : 'Only you can access this file'}</h3>
-        <p>Links grant viewing and downloading until they expire or you revoke them.</p>
-      </div>
-      {#if canShare}<label>
-          Link lifetime <select bind:value={days}>
-            <option value={1}>1 day</option><option value={7}>7 days</option><option value={30}>
-              30 days
-            </option><option value={365}>1 year</option>
-          </select>
-        </label><button class="primary" disabled={busy} onclick={share}>
-          {selected.shared ? 'Replace share link' : 'Create share link'}
-        </button>{#if selected.shared}<button disabled={busy} onclick={revoke}>
-            Revoke link
-          </button>{/if}{/if}
-    </div>
-    {#if link}<div class="link-row">
-        <input aria-label="Share link" readonly value={link} /><button
-          onclick={async () => {
-            try {
-              await copy(link);
-              notice = 'Link copied';
-            } catch {
-              error = 'Could not copy. Select the link and copy it manually.';
-            }
-          }}
-        >
-          Copy link
-        </button><a href={link} target="_blank" rel="noreferrer">Open</a>
-      </div>{/if}
-    <div class="delete-row">
-      {#if deleting}<span>Delete this file permanently?</span><button
-          disabled={busy}
-          onclick={remove}
-        >
-          Delete permanently
-        </button><button onclick={() => (deleting = false)}>Cancel</button>{:else}<button
-          onclick={() => (deleting = true)}
-        >
-          Delete file
-        </button>{/if}
-    </div>
+    <FileWorkspace file={selected}>
+      {#snippet actions()}
+        {#if selected?.kind === 'code' && canUpload}<button
+            class="button"
+            disabled={busy}
+            onclick={revise}
+          >
+            Edit as new paste
+          </button>{/if}
+        {#if selected?.kind === 'video'}<button class="button" onclick={() => editVideo(selected!)}>
+            Edit video / make GIF
+          </button>{/if}
+      {/snippet}
+      {#snippet inspector()}
+        <div class="share-panel">
+          <div>
+            <h3>{selected?.shared ? 'Sharing is enabled' : 'Only you can access this file'}</h3>
+            <p>Links grant viewing and downloading until they expire or you revoke them.</p>
+          </div>
+          {#if canShare}<label>
+              Link lifetime <select bind:value={days}>
+                <option value={1}>1 day</option><option value={7}>7 days</option><option value={30}>
+                  30 days
+                </option><option value={365}>1 year</option>
+              </select>
+            </label><button class="primary" disabled={busy} onclick={share}>
+              {selected?.shared ? 'Replace share link' : 'Create share link'}
+            </button>{#if selected?.shared}<button disabled={busy} onclick={revoke}>
+                Revoke link
+              </button>{/if}{/if}
+        </div>
+        {#if link}<div class="link-row">
+            <input aria-label="Share link" readonly value={link} /><button
+              onclick={async () => {
+                try {
+                  await copy(link);
+                  notice = 'Link copied';
+                } catch {
+                  error = 'Could not copy. Select the link and copy it manually.';
+                }
+              }}
+            >
+              Copy link
+            </button><a href={link} target="_blank" rel="noreferrer">Open</a>
+          </div>{/if}
+        <div class="delete-row">
+          {#if deleting}<span>Delete this file permanently?</span><button
+              disabled={busy}
+              onclick={remove}
+            >
+              Delete permanently
+            </button><button onclick={() => (deleting = false)}>Cancel</button>{:else}<button
+              onclick={() => (deleting = true)}
+            >
+              Delete file
+            </button>{/if}
+        </div>
+      {/snippet}
+    </FileWorkspace>
   {:else}
     <form
       class="search"
