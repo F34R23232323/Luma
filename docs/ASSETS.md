@@ -2,6 +2,8 @@
 
 ## Public repository branding and previews
 
+The MP4 and WebM fixtures in `web/tests/fixtures/video-test.*` are synthetic FFmpeg `testsrc2` patterns (160×90, 10 FPS, two seconds), generated in a disposable container. Video editor/library screenshots use those patterns and fictional API fixtures; no private footage or third-party stock video is included.
+
 The original editable Luma icon lives in `web/static/favicon.svg` and `docs/assets/logo.svg`; the outlined wordmark is in `docs/assets/wordmark.svg`. `logo.png` is a raster rendering of the SVG. The decorative README banner is AI-generated with the built-in image-generation tool; its prompt is retained in [the brand guide](assets/README.md).
 
 The images in `docs/screenshots/` show real Luma pages rendered by Playwright with synthetic API fixtures. Fictional names, reserved example domains, metrics and dates come from `web/tests/preview-data.mjs`. The library thumbnails are original vector landscape studies defined in that fixture and rasterized for browser compatibility. No Unsplash photographs, live accounts, private uploads or operational credentials are used in these screenshots. UI previews do not establish backend correctness. See [the visual tour](SCREENSHOTS.md) for reproduction.

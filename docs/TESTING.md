@@ -1,5 +1,15 @@
 # Verification record
 
+## Media library and video conversion — 2026-12-05
+
+All **43 isolated UI cases passed across the full development-server run and two targeted reruns**. The full run passed 41 cases; a cold Vite dependency reload interrupted the first code-diagnostics check, and the new audio fixture initially omitted valid WAV bytes. Both passed after warmup and fixture correction. Earlier production-suite attempts exposed runner-only issues (missing touch configuration, a stale modal-close selector and an existing test that imports source directly); these were corrected or run on the expected development server.
+
+New coverage uses real synthetic H.264 MP4 and VP9 WebM input: library playback/edit navigation, five distinct GIF frames with exactly one second of decoded duration after trimming, valid GIF download/upload bytes, private image-upload options, captured PNG handoff, cancellation/recovery, invalid signatures/out-of-range starts, compressor video input, audio/PDF previews, filename search and mobile overflow. Original image, compressor, code, ShareX, navigation and pixel checks were retained. API responses are mocked; save tests validate the outgoing image-upload requests and bytes, not backend persistence.
+
+Svelte checks passed with zero errors/warnings; the final production build passed with the existing large-client-chunk advisories. All **seven focused production-browser checks passed** under the application CSP, covering both MP4 upload entry points, actual MP4/WebM conversion, audio/documents, compressor video input and code diagnostics. Final desktop/mobile video editor and media-library previews were refreshed and inspected.
+
+No runtime dependency, API endpoint, database schema or backend processing code changed. Existing file authorization, quotas, scanning and attachment-only PDF/ZIP delivery remain in their owning backend paths. Live deployment, non-Chrome/physical-device behavior, all possible codecs and backend integration were not newly verified. See [VIDEO.md](VIDEO.md) for limits.
+
 ## Saved-media navigation and inventory refresh — 2026-12-05
 
 Svelte checks passed with zero errors/warnings; the production build passed with the existing chunk-size advisories. Six focused Chrome tests passed against the production frontend and mocked APIs: both MP4 entry points, code diagnostics/drafts, private paste sharing/revocation, public code rendering, and editor interactions. MP4 tests now verify Done and Open Files & Code navigate to the exact saved file, show its download, and expose it in the inventory, including an upload started with Files & Code already active. The upload preview was refreshed and inspected. Initial public-view checks failed because the temporary host fixture returned an invalid successful branding response; after returning 404 for absent branding, all six passed.

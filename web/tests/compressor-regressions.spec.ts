@@ -267,7 +267,7 @@ test('compressor bulk exports measured emoji files and a valid unique-name ZIP w
   expect(state.writes).toEqual([]);
   await page
     .getByRole('complementary')
-    .getByRole('button', { name: /Unfiled images/ })
+    .getByRole('button', { name: /Media library/ })
     .click();
   await page
     .getByRole('complementary')

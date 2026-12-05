@@ -63,6 +63,16 @@ Added **28 November 2026** using synthetic artwork and real browser-local compre
 
 ## Editing, uploads and sharing
 
+### Media library and video editing
+
+Synthetic captures from 5 December 2026 show media beside images and actual browser-local conversion of a generated MP4 clip. Regenerate with `npm --prefix web run test:ui -- video-regressions`. [Video workflow and limits](VIDEO.md).
+
+| Media library | Video & GIF editor |
+| --- | --- |
+| [![Media library](screenshots/media-library.png)](screenshots/media-library.png) | [![Video editor](screenshots/video-editor.png)](screenshots/video-editor.png) |
+
+[Mobile video editor](screenshots/video-editor-mobile.png)
+
 The main upload dialog accepts videos, audio and PDFs alongside images. This synthetic preview shows an MP4 saved through the private file endpoint (5 December 2026).
 
 [![MP4 upload in the main dialog](screenshots/media-upload.png)](screenshots/media-upload.png)

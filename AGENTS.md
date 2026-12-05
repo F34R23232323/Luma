@@ -13,6 +13,7 @@ Read the current source before changing behavior. `docs/FEATURES.md` describes f
 | `web/src/routes/(workspace)/+layout.svelte` | Shared auth/setup and workspace state; sections have routes at `/workspace/[section]`, while `/` opens the library |
 | `web/src/lib/` | Library, viewer, editors, uploads, ShareX, analytics, sharing, admin, themes and reusable UI |
 | `web/src/lib/Files.svelte`, `CodeStudio.svelte`, `code-editor.ts`, `api/src/files.rs` | Private files, media playback, code pastes and separate capability links; see `docs/FILES.md` |
+| `web/src/lib/MediaLibrary.svelte`, `VideoStudio.svelte`, `video*.ts` | Main-library file cards, browser-local video-to-GIF/APNG/frame conversion and image-editor handoff; see `docs/VIDEO.md` |
 | `web/src/lib/Compressor.svelte`, `compression*.ts` | Browser-local bulk compression, Discord presets, bounded worker, GIF/APNG encoders and ZIP downloads; see `docs/COMPRESSOR.md` |
 | `web/src/routes/` | Public viewer, albums, Explore, guest/request uploads, account actions, API explorer and status pages |
 | `web/src/hooks.server.ts`, `web/src/lib/proxy.server.ts` | Host checks, frontend-to-API streaming proxy and response boundaries |

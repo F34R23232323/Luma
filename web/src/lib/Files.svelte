@@ -10,8 +10,9 @@
     canShare = false,
     refresh = () => {},
     revision = 0,
-    openFileId = ''
-  }: { active?: boolean; canUpload?: boolean; canShare?: boolean; refresh?: () => void; revision?: number; openFileId?: string } = $props();
+    openFileId = '',
+    editVideo = () => {}
+  }: { active?: boolean; canUpload?: boolean; canShare?: boolean; refresh?: () => void; revision?: number; openFileId?: string; editVideo?: (file: WorkspaceFile) => void } = $props();
   let files = $state<WorkspaceFile[]>([]);
   let more = $state(false);
   let page = $state(0);
@@ -288,6 +289,7 @@
       <button disabled={busy} onclick={revise}>Edit as new paste</button>
     {/if}
     <FilePreview file={selected} />
+    {#if selected.kind === 'video'}<button class="primary" onclick={() => editVideo(selected!)}>Edit video / make GIF</button>{/if}
     <div class="share-panel">
       <div>
         <h3>{selected.shared ? 'Sharing is enabled' : 'Only you can access this file'}</h3>

@@ -1,8 +1,8 @@
 # Image and GIF compressor
 
-Open **Compressor** in the workspace sidebar. Add files together, drag files onto the page, or paste images. Choose a preset, adjust the settings, and select **Compress all**. Download individual results or one ZIP with unique filenames. The tool accepts PNG/APNG, JPEG, WebP and GIF. It exports PNG, JPEG, WebP, GIF and APNG (animated PNG uses a `.png` filename).
+Open **Compressor** in the workspace sidebar. Add files together, drag files onto the page, or paste images. Choose a preset, adjust the settings, and select **Compress all**. Download individual results or one ZIP with unique filenames. The tool accepts PNG/APNG, JPEG, WebP, GIF, MP4/M4V and WebM. It exports PNG, JPEG, WebP, GIF and APNG (animated PNG uses a `.png` filename).
 
-Compression runs locally in a dedicated browser worker. It does not upload files to Luma or Discord, create library items, replace originals, or change existing links. Downloads contain re-encoded pixels without source metadata. The batch stays available while switching workspace panels, but is not persisted across refresh, sign-out or closing the tab. Save results first.
+Compression runs locally; video frames are sampled by the browser media decoder and encoded in a dedicated worker. It does not upload files to Luma or Discord, create library items, replace originals, or change existing links. Downloads contain re-encoded pixels without source metadata. The batch stays available while switching workspace panels, but is not persisted across refresh, sign-out or closing the tab. Save results first.
 
 ## Discord presets
 
@@ -30,7 +30,7 @@ Settings use **KiB = 1,024 bytes**. Targets are chosen to fit the stated decimal
 
 ## Browser and resource boundaries
 
-Animated decoding requires a browser exposing WebCodecs `ImageDecoder` for the input type, currently tested with Chrome. Use current Chrome or Edge over HTTPS or localhost. An unsupported browser gets a useful error and can explicitly turn off **Keep animation** to export the first frame. Static compression needs OffscreenCanvas and native encoding; unsupported encoders fail rather than mislabel output. SVG, AVIF, HEIC, TIFF, BMP, ICO and video are not accepted by this browser tool, even if another Luma feature supports some of them.
+Animated decoding requires a browser exposing WebCodecs `ImageDecoder` for the input type, currently tested with Chrome. Use current Chrome or Edge over HTTPS or localhost. An unsupported browser gets a useful error and can explicitly turn off **Keep animation** to export the first frame. Static compression needs OffscreenCanvas and native encoding; unsupported encoders fail rather than mislabel output. SVG, AVIF, HEIC, TIFF, BMP and ICO are not accepted by this browser tool, even if another Luma feature supports some of them.
 
 The queue accepts up to **50 files**, **20 MiB per file**, and **200 MiB total input**. Results are separately capped at 200 MiB per batch and 20 MiB per file. Input signatures and dimensions are checked before native decoding: at most 8,192 pixels per side and 16 megapixels. Animation admission allows at most 500 source frames and 120 million decoded source pixels; these limits apply even when selecting a short clip from a larger source. Retained output frames have a 32-million-pixel working budget. Output dimensions are at most 4,096 per side and 16 megapixels. Each file gets a separate worker, processed sequentially, with a 90-second timeout and immediate worker termination on cancel. These browser-local budgets are independent of the API's upload/processing configuration.
 
@@ -41,3 +41,5 @@ Long, noisy or large animations can exceed the budgets or remain over target. Re
 The feature adds no runtime dependency or API endpoint. Source lives in `web/src/lib/Compressor.svelte`, `compression.ts`, `compression.worker.ts` and `compression-codecs.ts`. Encoders implement [GIF89a](https://www.w3.org/Graphics/GIF/spec-gif89a.txt), [PNG/APNG](https://www.w3.org/TR/png-3/), and store-only ZIP; native browser decoding and deflate are reused. Encoding strips metadata; it is not a byte-preserving archive.
 
 `npm --prefix web run test:ui` includes the compressor regressions. They use real worker/codec execution and synthetic API responses. Set `LUMA_COMPRESSOR_SCREENSHOTS=1` and run the compressor tests to refresh `docs/screenshots/compressor.png` and `mobile-compressor.png`. See [TESTING.md](TESTING.md) for observed results and [SCREENSHOTS.md](SCREENSHOTS.md) for the previews.
+
+MP4/M4V/WebM now use browser-local video frame sampling and a separate encoding worker, reusing these output controls. Video source/clip budgets differ from image animation admission; see [VIDEO.md](VIDEO.md). Original-video comparisons use a native player.

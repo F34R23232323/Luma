@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 test('real upload, favorite, viewer transforms, metadata, trash and restore', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.getByRole('button', { name: 'Upload images', exact: false }).first().click();
+  await page.getByRole('button', { name: 'Upload media', exact: false }).first().click();
   await page
     .getByLabel('Choose images, videos, audio, PDFs or ZIP archives')
     .setInputFiles({ name: 'browser-workflow.png', mimeType: 'image/png', buffer: png });

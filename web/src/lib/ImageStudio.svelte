@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import { pastedImages, readClipboardImages } from './clipboard';
   import { api, direct, thumb, copy, type Media } from './types';
@@ -23,7 +23,8 @@
     canShare,
     maxUploadMB,
     toast,
-    refresh
+    refresh,
+    incoming = null
   }: {
     owner: string;
     active: boolean;
@@ -32,6 +33,7 @@
     maxUploadMB: number;
     toast: (message: string) => void;
     refresh: () => Promise<void>;
+    incoming?: File | null;
   } = $props();
   let canvas = $state<HTMLCanvasElement>(null!);
   let image = $state.raw<HTMLImageElement | null>(null);
@@ -211,6 +213,7 @@
   async function openFile(file?: File) {
     if (file) await open(file, file.name.replace(/\.[^.]+$/, ''));
   }
+  $effect(() => { const file = incoming; if (file) untrack(() => void openFile(file)); });
   async function restoreFile(file?: File) {
     if (!file || busy) return;
     try {

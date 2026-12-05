@@ -2,9 +2,9 @@
 
 Open **Files & Code** at `/workspace/files`. This workspace stores documents, audio, video and code alongside Luma's existing image tools. Files are private by default and use the same account storage quota.
 
-The main **Upload** dialog and workspace drag-and-drop also accept MP4/M4V, WebM, supported audio and PDF files. They save privately in Files & Code; image conversion, destination, visibility and expiry settings do not apply. Use **Open Files & Code** after upload to manage or share them. These file uploads are single requests, not resumable image sessions. ZIPs in the main dialog still import images; use Files & Code to store a ZIP unchanged.
+The main **Upload** dialog and workspace drag-and-drop also accept MP4/M4V, WebM, supported audio and PDF files. They save privately in Files & Code; image conversion, destination, visibility and expiry settings do not apply. Use **Open media** after upload to play them in the main library or manage sharing. These file uploads are single requests, not resumable image sessions. ZIPs in the main dialog still import images; use Files & Code to store a ZIP unchanged.
 
-After a file upload, **Done** opens the most recently completed file directly in Files & Code. Each completed file also has its own **Open Files & Code** button. The file list refreshes when the main uploader finishes, including when Files & Code is already open. Videos do not appear in the image-only library.
+After a file upload, **Done** opens a completed file directly in the main Media library. Each completed file also has its own **Open media** button. Both inventories refresh after uploads. Videos and files appear alongside unfiled images, with independent filename search/pagination and file authorization. Video cards and details offer **Edit / make GIF**; see [VIDEO.md](VIDEO.md).
 
 ## Formats and limits
 
@@ -16,7 +16,7 @@ After a file upload, **Done** opens the most recently completed file directly in
 | PDF | Download only; no embedded PDF execution in Luma |
 | ZIP | Download only; no extraction or archive preview |
 
-Files are limited to **20 MiB**, or the operator's lower upload limit. Code must be nonempty UTF-8 without binary control characters. Known binary extensions must match their container signatures. Signature checks identify containers, not valid codecs or complete document structure. Browser playback depends on its codecs; original downloads remain available. Video transcoding, thumbnails, subtitles and streaming manifests are not generated.
+Files are limited to **20 MiB**, or the operator's lower upload limit. Code must be nonempty UTF-8 without binary control characters. Known binary extensions must match their container signatures. Signature checks identify containers, not valid codecs or complete document structure. Browser playback depends on its codecs; original downloads remain available. Server-side video transcoding, thumbnails, subtitles and streaming manifests are not generated. Browser-local GIF conversion and frame capture are available in the editor and compressor.
 
 Image uploads continue through the image library and its existing normalization/processing pipeline. SVG, AVIF and HEIC/HEIF remain unsupported. Unlike imported images, these new file originals are preserved byte-for-byte, including embedded metadata. They are not passed through the image decoder or redaction tools.
 

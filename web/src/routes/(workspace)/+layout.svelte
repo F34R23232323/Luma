@@ -17,6 +17,9 @@
   import { pastedImages } from '#lib/clipboard.ts';
   import ImageStudio from '#lib/ImageStudio.svelte';
   import Files from '#lib/Files.svelte';
+  import MediaLibrary from '#lib/MediaLibrary.svelte';
+  import VideoStudio from '#lib/VideoStudio.svelte';
+  import type { WorkspaceFile } from '#lib/files.ts';
   import Compressor from '#lib/Compressor.svelte';
   import Viewer from '#lib/Viewer.svelte';
   import Profiles from '#lib/Profiles.svelte';
@@ -53,6 +56,11 @@
   let appName = $derived($branding.name);
   let maxUploadMB = $state(20);
   let filesRevision = $state(0);
+  let mediaCount = $state(0);
+  let editorMode = $state<'image' | 'video'>('image');
+  let videoSource = $state<WorkspaceFile | null>(null);
+  let capturedFrame = $state.raw<File | null>(null);
+  function editVideo(file: WorkspaceFile) { videoSource = { ...file }; editorMode = 'video'; void goto('/workspace/editor'); }
   let user = $state<User | null>(null);
   let initialized = $state(true);
   let authOptions = $state({
@@ -76,7 +84,7 @@
   };
   let page = $state<Page>(workspacePage(route.url.pathname));
   const pageTitle = $derived({
-    dashboard: 'Dashboard', library: 'Unfiled images', editor: 'Image editor',
+    dashboard: 'Dashboard', library: 'Media library', editor: 'Image editor',
     files: 'Files & Code', compressor: 'Compressor', favorites: 'Favorites', folders: 'Folders',
     collections: 'Collections', shares: 'Shared links', sharex: 'ShareX',
     analytics: 'Analytics', integrations: 'Integrations', requests: 'Upload requests',
@@ -254,7 +262,7 @@
   let collectionPicker = $state(false);
   const nav = [
     ['dashboard', 'dashboard', 'Dashboard'],
-    ['library', 'grid', 'Unfiled images'],
+    ['library', 'grid', 'Media library'],
     ['editor', 'blur', 'Image editor'],
     ['compressor', 'minimize', 'Compressor'],
     ['files', 'folder', 'Files & Code'],
@@ -343,6 +351,7 @@
   }
   async function refresh() {
     if (!user) return;
+    filesRevision++;
     if (!can('library')) {
       folders = [];
       collections = [];
@@ -997,21 +1006,26 @@
         {#if can('library')}
           {#key user.id}
             <div hidden={page !== 'files'}>
-              <Files active={page === 'files'} canUpload={can('upload')} canShare={can('share')} {refresh} revision={filesRevision} openFileId={route.url.searchParams.get('file') || ''}/>
+              <Files {editVideo} active={page === 'files'} canUpload={can('upload')} canShare={can('share')} {refresh} revision={filesRevision} openFileId={route.url.searchParams.get('file') || ''}/>
             </div>
             <div hidden={page !== 'compressor'}>
               <Compressor active={page === 'compressor' && !uploading} />
             </div>
             <div hidden={page !== 'editor'}>
+              <div class="media-editor-tabs" style="display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 8px" role="group" aria-label="Editor type"><button class="button" class:primary={editorMode === 'image'} aria-pressed={editorMode === 'image'} onclick={() => editorMode = 'image'}>Image editor</button><button class="button" class:primary={editorMode === 'video'} aria-pressed={editorMode === 'video'} onclick={() => editorMode = 'video'}>Video & GIF editor</button></div>
+              <div hidden={editorMode !== 'video'}>{#key videoSource}<VideoStudio active={page === 'editor' && editorMode === 'video'} incoming={videoSource} canUpload={can('upload')} {refresh} editFrame={(file) => { capturedFrame = file; editorMode = 'image'; }}/>{/key}</div>
+              <div hidden={editorMode !== 'image'}>
               <ImageStudio
                 owner={user.id}
-                active={page === 'editor' && !uploading}
+                active={page === 'editor' && !uploading && editorMode === 'image'}
+                incoming={capturedFrame}
                 canUpload={can('upload')}
                 canShare={can('share')}
                 {maxUploadMB}
                 {toast}
                 {refresh}
               />
+              </div>
             </div>
           {/key}
         {/if}
@@ -1040,7 +1054,7 @@
                       ? 'Restore an image or let it go. Trash is retained for 30 days.'
                       : folder || collection
                         ? `${total} ${total === 1 ? 'image' : 'images'} in this ${folder ? 'folder' : 'collection'}. Right where they belong.`
-                        : 'Images without a folder. Give each idea a home.'}
+                        : 'Images, videos, audio and files. Your media in one place.'}
                 </p>
               </div>
               <div class="heading-actions">
@@ -1059,7 +1073,7 @@
                       uploading = true;
                     }}
                   >
-                    <Icon name="plus" size={18} />Upload images<kbd>U</kbd>
+                    <Icon name="plus" size={18} />Upload media<kbd>U</kbd>
                   </button>{/if}
               </div>
             </div>
@@ -1077,11 +1091,11 @@
                 <div class="quick-upload-icon"><Icon name="upload" size={22} /></div>
                 <div>
                   <strong>Make room for your next idea.</strong><span>
-                    Drop images here, or click to upload
+                    Drop media here, or click to upload
                   </span>
                 </div>
                 <span class="upload-formats">
-                  JPG, PNG, WebP, GIF & more<Icon name="plus" size={20} />
+                  Images, videos, audio & more<Icon name="plus" size={20} />
                 </span>
               </button>
             </div>{/if}
@@ -1136,7 +1150,7 @@
                   aria-label="Search library"
                   bind:this={searchInput}
                   bind:value={search}
-                  placeholder="Search images…"
+                  placeholder="Search media…"
                   onfocus={() => (suggestions = true)}
                   onblur={() => setTimeout(() => (suggestions = false), 150)}
                   onkeydown={(e) => {
@@ -1382,13 +1396,14 @@
                 Select all
               </button>
             </div>{/if}
+          {#if page === 'library' && !folder && !collection}<MediaLibrary {search} openFileId={route.url.searchParams.get('file') || ''} revision={filesRevision} {editVideo} count={(n) => mediaCount = n}/>{/if}
           {#if loading && !images.length}<div class="skeleton-grid">
               {#each [1, 2, 3, 4, 5, 6, 7, 8] as i}<div
                   class="skeleton"
                   style:height={`${180 + (i % 3) * 70}px`}
                 ></div>{/each}
             </div>
-          {:else if !images.length}<div class="empty-state library-empty">
+          {:else if !images.length && !(page === 'library' && !folder && !collection && mediaCount)}<div class="empty-state library-empty">
               <div class="empty-art">
                 <Icon
                   name={search
@@ -1817,8 +1832,8 @@
     defaultFolder={page === 'library' ? folder : ''}
     initialFiles={uploadFiles}
     close={() => (uploading = false)}
-    done={() => { filesRevision++; void refresh(); }}
-    openFile={(id) => { uploading = false; void goto(`/workspace/files?file=${encodeURIComponent(id)}`); }}
+    done={() => { void refresh(); }}
+    openFile={(id) => { uploading = false; void goto(`/?file=${encodeURIComponent(id)}`); }}
     {toast}
   />{/if}
 {#if view}{#key view.id}<Viewer
@@ -2030,7 +2045,7 @@
     close={() => (modal = '')}
   >
     <div class="shortcut-list">
-      {#each [['Command palette', '⌘ / Ctrl K'], ['Upload images', 'U'], ['Search your library', '/'], ['Paste an image', '⌘ / Ctrl V'], ['Select all images', '⌘ / Ctrl A'], ['Trash selected images', 'Delete'], ['Next / previous image', '← →'], ['Toggle favorite in viewer', 'F'], ['Reset viewer zoom', '0'], ['Close or clear selection', 'Esc'], ['Show shortcuts', '?']] as [label, key]}<div>
+      {#each [['Command palette', '⌘ / Ctrl K'], ['Upload media', 'U'], ['Search your library', '/'], ['Paste an image', '⌘ / Ctrl V'], ['Select all images', '⌘ / Ctrl A'], ['Trash selected images', 'Delete'], ['Next / previous image', '← →'], ['Toggle favorite in viewer', 'F'], ['Reset viewer zoom', '0'], ['Close or clear selection', 'Esc'], ['Show shortcuts', '?']] as [label, key]}<div>
           <span>{label}</span><kbd>{key}</kbd>
         </div>{/each}
     </div>
@@ -2068,7 +2083,7 @@
             uploading = true;
           }}
         >
-          <Icon name="upload" /><span>Upload images</span><kbd>U</kbd>
+          <Icon name="upload" /><span>Upload media</span><kbd>U</kbd>
         </button>{/if}
     </div>
   </Modal>{/if}

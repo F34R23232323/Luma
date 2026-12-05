@@ -214,7 +214,7 @@ test('capture the public documentation tour with synthetic data', async ({ page,
   await page.getByRole('button', { name: 'Compress all (3)', exact: true }).click();
   await expect(page.getByText('Within target', { exact: true })).toHaveCount(3);
   await shot('compressor', 'Browser-local image and GIF compressor');
-  await nav('Unfiled images');
+  await nav('Media library');
   await page.getByRole('button', { name: 'Open Violet horizon', exact: true }).click();
   await shot('viewer', 'Image viewer and transforms');
   await page
@@ -243,7 +243,7 @@ test('capture the public documentation tour with synthetic data', async ({ page,
   await page.goto('/');
   await page.waitForLoadState('networkidle');
   await page
-    .getByRole('button', { name: /^Upload images/ })
+    .getByRole('button', { name: /^Upload media/ })
     .first()
     .click();
   await shot('uploads', 'Upload queue and defaults');

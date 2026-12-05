@@ -258,7 +258,7 @@ test('gallery navigation hides old images throughout loading and ignores late re
   releaseFolder();
   await expect(page.locator('.library-empty')).toBeVisible();
   await expect(page.locator('.media-card')).toHaveCount(0);
-  await navigate(page, 'Unfiled images');
+  await navigate(page, 'Media library');
   await expect(page.getByRole('button', { name: 'Open Blue artwork', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -514,7 +514,7 @@ test('image studio edits pixels, preserves regions across tabs, and resumes save
   await page.getByLabel('Project name', { exact: true }).fill('Private screenshot');
   await page.getByRole('button', { name: 'Save project', exact: true }).click();
   await expect(page.getByText('Saved in this browser', { exact: true })).toBeVisible();
-  await navigate(page, 'Unfiled images');
+  await navigate(page, 'Media library');
   await navigate(page, 'Image editor');
   expect(await pixel()).toEqual([0, 0, 0, 255]);
   await page.reload();
@@ -822,7 +822,7 @@ for (const width of [1440, 390]) {
       true
     );
     await page.screenshot({ path: `test-results/analytics-${width}.png`, fullPage: true });
-    await navigate(page, 'Unfiled images');
+    await navigate(page, 'Media library');
     await page.getByRole('button', { name: 'Open Blue artwork', exact: true }).click();
     await page.getByRole('button', { name: 'Details', exact: true }).click();
     const rating = page.locator('.image-rating');
@@ -903,22 +903,22 @@ for (const entry of ['picker', 'drop'] as const) {
     }
     const dialog = page.getByRole('dialog', { name: 'Add to your library' });
     await expect(dialog.getByText('clip.MP4', { exact: true })).toBeVisible();
-    await expect(dialog.getByText(/Videos, audio and PDFs save privately/)).toBeVisible();
+    await expect(dialog.getByText(/Videos, audio and PDFs appear in your media library/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Upload files', exact: true }).click();
     await expect(dialog.getByText('1 of 1 uploaded')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Open Files & Code' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Open media' })).toBeVisible();
     await expect(dialog.getByLabel('Copy uploaded image URL')).toHaveCount(0);
     expect(posted).toHaveLength(1);
     if (entry === 'picker') {
       await page.setViewportSize({ width: 1440, height: 1600 });
       await dialog.screenshot({ path: '../docs/screenshots/media-upload.png' });
     }
-    await dialog.getByRole('button', { name: entry === 'picker' ? 'Done' : 'Open Files & Code', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/workspace/files\\?file=${savedFile.id}`));
+    await dialog.getByRole('button', { name: entry === 'picker' ? 'Done' : 'Open media', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/\\?file=${savedFile.id}`));
     await expect(page.getByRole('heading', { name: 'clip.MP4', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Download clip.MP4' })).toBeVisible();
-    await page.getByRole('button', { name: '← All files' }).click();
-    await expect(page.locator('.file-card').filter({ hasText: 'clip.MP4' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'clip.MP4' }).getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Open media clip.MP4' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

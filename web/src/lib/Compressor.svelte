@@ -14,6 +14,7 @@
     type CompressionResult
   } from '#lib/compression.ts';
   import { zipFiles } from '#lib/compression-codecs.ts';
+  import { convertVideo, isVideo } from '#lib/video.ts';
   let { active = true }: { active?: boolean } = $props();
   type Item = {
     id: number;
@@ -35,6 +36,8 @@
     original = $state(false);
   let input: HTMLInputElement;
   let controls: HTMLFormElement;
+  let previewVideo = $state<HTMLVideoElement>();
+  $effect(() => { if (!active) previewVideo?.pause(); });
   let controller: AbortController | undefined;
   let nextId = 0;
   const preset = $derived(presets.find((p) => p.id === settings.preset)!);
@@ -139,7 +142,7 @@
         item.status = 'working';
         item.message = 'Opening image';
         try {
-          const result = await compressFile(
+          const result = await (isVideo(item.file) ? convertVideo : compressFile)(
             item.file,
             snapshot,
             signal,
@@ -412,7 +415,7 @@
       <div class="batch-heading">
         <div>
           <h2>Your batch <span>{queue.length} / 50</span></h2>
-          <p>PNG, JPEG, WebP, GIF &amp; APNG</p>
+          <p>PNG, JPEG, WebP, GIF, APNG, MP4 &amp; WebM</p>
         </div>
         {#if queue.length}<button class="text-button" disabled={busy || zipping} onclick={clear}>
             Clear batch
@@ -424,7 +427,7 @@
         aria-label="Choose images to compress"
         type="file"
         multiple
-        accept="image/png,image/jpeg,image/webp,image/gif,image/apng,.apng"
+        accept="image/png,image/jpeg,image/webp,image/gif,image/apng,.apng,.mp4,.m4v,.webm"
         disabled={busy}
         onchange={() => {
           add(Array.from(input.files || []));
@@ -583,10 +586,12 @@
             </div>
           </div>
           <div class="preview-image" class:avatar={preview.preset === 'Discord avatar'}>
+            {#if original && isVideo(preview.file)}<video bind:this={previewVideo} controls src={preview.original}><track kind="captions" /></video>{:else}
             <img
               src={original ? preview.original : preview.url}
               alt={`${original ? 'Original' : 'Compressed'} ${preview.file.name}`}
             />
+            {/if}
           </div>
           <div class="result-detail">
             <strong>
@@ -1066,7 +1071,7 @@
     );
     background-size: 20px 20px;
   }
-  .preview-image img {
+  .preview-image img, .preview-image video {
     max-width: 100%;
     max-height: 280px;
     object-fit: contain;

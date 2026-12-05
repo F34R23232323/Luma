@@ -17,6 +17,9 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Added
 
+- Media library cards bring videos, audio, documents and code alongside images, with playback/download, sharing management and direct video editing. Completed uploads open in the library.
+- Video & GIF editor with clip trimming, FPS/dimensions/palette/loop controls, real GIF export, PNG frame capture, private library saves and captured-frame image editing. The compressor also accepts MP4/M4V/WebM for GIF/APNG/still exports. See `docs/VIDEO.md` for browser and resource limits.
+
 - Upload completion now opens saved media directly in Files & Code instead of leaving users in the image-only library; the file inventory refreshes after main-dialog uploads even when already open.
 
 - Fixed MP4 and other supported media/PDF uploads from the main Upload dialog and workspace drag-and-drop: files now save privately in Files & Code instead of entering the image processor.

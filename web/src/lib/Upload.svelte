@@ -594,7 +594,7 @@
         <Icon name="camera" size={15} />Take photo
       </button><span>Paste with Ctrl+V / ⌘V. Folders keep their structure.</span>
     </div>
-    <p class="muted">Videos, audio and PDFs save privately in Files &amp; Code. The image settings below do not apply to them. Create share links from Files &amp; Code after uploading.</p>
+    <p class="muted">Videos, audio and PDFs appear in your media library and save privately. The image settings below do not apply to them. Open the saved file to play it or manage sharing.</p>
     <div class="form-grid">
       <label>
         Destination folder<select
@@ -826,7 +826,7 @@
                     </p>{/each}
                 </details>{/if}
             </div>
-            {#if item.state === 'done' && item.fileId}<button class="text-button" disabled={active || remoteBusy || queue.some((i) => i.session && i.state !== 'done' && i.state !== 'cancelled')} onclick={() => { dismiss(); openFile(item.fileId!); }}>Open Files & Code</button>
+            {#if item.state === 'done' && item.fileId}<button class="text-button" disabled={active || remoteBusy || queue.some((i) => i.session && i.state !== 'done' && i.state !== 'cancelled')} onclick={() => { dismiss(); openFile(item.fileId!); }}>Open media</button>
             {:else if item.state === 'done' && item.url}<button
                 class="icon-button"
                 aria-label="Copy uploaded image URL"
