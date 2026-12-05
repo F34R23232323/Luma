@@ -872,6 +872,9 @@ for (const entry of ['picker', 'drop'] as const) {
     const errors = await mockApp(page);
     await mockUploads(page);
     const posted: string[] = [];
+    const savedFile = { id: '11111111-1111-4111-8111-111111111111', filename: 'clip.MP4', kind: 'video', mime: 'video/mp4', size: 12, created_at: '2026-12-05T12:00:00Z', shared: false };
+    await page.route('**/api/v1/files?*', (route) => route.fulfill({ json: { files: posted.length ? [savedFile] : [], more: false } }));
+    await page.route(`**/api/v1/files/${savedFile.id}`, (route) => route.fulfill({ json: savedFile }));
     await page.route('**/api/v1/files', async (route) => {
       expect(route.request().method()).toBe('POST');
       const body = route.request().postDataBuffer()!;
@@ -885,7 +888,7 @@ for (const entry of ['picker', 'drop'] as const) {
       expect(route.request().method()).toBe('GET');
       await route.fulfill({ json: [] });
     });
-    await navigate(page, 'Dashboard');
+    await navigate(page, entry === 'picker' ? 'Files & Code' : 'Dashboard');
     if (entry === 'picker') {
       await page.keyboard.press('u');
       const input = page.getByLabel('Choose images, videos, audio, PDFs or ZIP archives');
@@ -903,13 +906,19 @@ for (const entry of ['picker', 'drop'] as const) {
     await expect(dialog.getByText(/Videos, audio and PDFs save privately/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Upload files', exact: true }).click();
     await expect(dialog.getByText('1 of 1 uploaded')).toBeVisible();
-    await expect(dialog.getByRole('link', { name: 'Open Files & Code' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Open Files & Code' })).toBeVisible();
     await expect(dialog.getByLabel('Copy uploaded image URL')).toHaveCount(0);
     expect(posted).toHaveLength(1);
     if (entry === 'picker') {
       await page.setViewportSize({ width: 1440, height: 1600 });
       await dialog.screenshot({ path: '../docs/screenshots/media-upload.png' });
     }
+    await dialog.getByRole('button', { name: entry === 'picker' ? 'Done' : 'Open Files & Code', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/workspace/files\\?file=${savedFile.id}`));
+    await expect(page.getByRole('heading', { name: 'clip.MP4', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Download clip.MP4' })).toBeVisible();
+    await page.getByRole('button', { name: '← All files' }).click();
+    await expect(page.locator('.file-card').filter({ hasText: 'clip.MP4' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

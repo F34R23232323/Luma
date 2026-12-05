@@ -13,7 +13,8 @@
     initialFiles = [],
     close,
     done,
-    toast
+    toast,
+    openFile = () => {}
   }: {
     maxUploadMB?: number;
     folders: Folder[];
@@ -23,6 +24,7 @@
     close: () => void;
     done: () => void;
     toast: (m: string) => void;
+    openFile?: (id: string) => void;
   } = $props();
   type Options = {
     folder: string | null;
@@ -463,6 +465,15 @@
     }
     close();
   }
+  function finish() {
+    if (active || remoteBusy || queue.some((i) => i.session && i.state !== 'done' && i.state !== 'cancelled')) {
+      dismiss();
+      return;
+    }
+    const saved = queue.findLast((i) => i.state === 'done' && i.fileId);
+    dismiss();
+    if (saved?.fileId) openFile(saved.fileId);
+  }
 </script>
 
 <svelte:window onpaste={paste} />
@@ -815,7 +826,7 @@
                     </p>{/each}
                 </details>{/if}
             </div>
-            {#if item.state === 'done' && item.fileId}<a class="text-button" href="/workspace/files" onclick={dismiss}>Open Files & Code</a>
+            {#if item.state === 'done' && item.fileId}<button class="text-button" disabled={active || remoteBusy || queue.some((i) => i.session && i.state !== 'done' && i.state !== 'cancelled')} onclick={() => { dismiss(); openFile(item.fileId!); }}>Open Files & Code</button>
             {:else if item.state === 'done' && item.url}<button
                 class="icon-button"
                 aria-label="Copy uploaded image URL"
@@ -851,7 +862,7 @@
   <div class="modal-actions upload-footer">
     <span class="muted">
       {queue.filter((q) => q.state === 'done').length} of {included.length} uploaded
-    </span><button class="button" onclick={dismiss}>
+    </span><button class="button" onclick={finish}>
       {included.length && included.every((q) => q.state === 'done') ? 'Done' : 'Close'}
     </button><button
       class="button primary"

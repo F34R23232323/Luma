@@ -1,5 +1,11 @@
 # Verification record
 
+## Saved-media navigation and inventory refresh — 2026-12-05
+
+Svelte checks passed with zero errors/warnings; the production build passed with the existing chunk-size advisories. Six focused Chrome tests passed against the production frontend and mocked APIs: both MP4 entry points, code diagnostics/drafts, private paste sharing/revocation, public code rendering, and editor interactions. MP4 tests now verify Done and Open Files & Code navigate to the exact saved file, show its download, and expose it in the inventory, including an upload started with Files & Code already active. The upload preview was refreshed and inspected. Initial public-view checks failed because the temporary host fixture returned an invalid successful branding response; after returning 404 for absent branding, all six passed.
+
+This is a frontend discoverability/refresh fix, not evidence of failed storage writes. Videos remain in Files & Code rather than the image-only library. Real backend persistence, playback and deployment were not newly tested.
+
 ## Main-dialog MP4 uploads — 2026-12-05
 
 `npm --prefix web run check` passed with zero errors/warnings; the production build passed with the existing large-client-chunk advisories. Four focused Playwright checks passed against the production frontend and mocked API responses in local Chrome: MP4 picker upload, workspace drag-and-drop with an uppercase extension and empty MIME type, existing image destination defaults, and clipboard image uploads. The MP4 checks assert multipart bytes reach `/api/v1/files` without image options or image-session creation, and that completed files offer Files & Code rather than a public image URL. The synthetic upload preview was refreshed and visually inspected.

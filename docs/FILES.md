@@ -4,6 +4,8 @@ Open **Files & Code** at `/workspace/files`. This workspace stores documents, au
 
 The main **Upload** dialog and workspace drag-and-drop also accept MP4/M4V, WebM, supported audio and PDF files. They save privately in Files & Code; image conversion, destination, visibility and expiry settings do not apply. Use **Open Files & Code** after upload to manage or share them. These file uploads are single requests, not resumable image sessions. ZIPs in the main dialog still import images; use Files & Code to store a ZIP unchanged.
 
+After a file upload, **Done** opens the most recently completed file directly in Files & Code. Each completed file also has its own **Open Files & Code** button. The file list refreshes when the main uploader finishes, including when Files & Code is already open. Videos do not appear in the image-only library.
+
 ## Formats and limits
 
 | Input | Delivery |

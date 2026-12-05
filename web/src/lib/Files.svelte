@@ -8,8 +8,10 @@
     active = false,
     canUpload = false,
     canShare = false,
-    refresh = () => {}
-  }: { active?: boolean; canUpload?: boolean; canShare?: boolean; refresh?: () => void } = $props();
+    refresh = () => {},
+    revision = 0,
+    openFileId = ''
+  }: { active?: boolean; canUpload?: boolean; canShare?: boolean; refresh?: () => void; revision?: number; openFileId?: string } = $props();
   let files = $state<WorkspaceFile[]>([]);
   let more = $state(false);
   let page = $state(0);
@@ -68,10 +70,24 @@
   }
   $effect(() => {
     if (active) {
+      void revision;
       void page;
       void query;
       void load();
     }
+  });
+  $effect(() => {
+    if (!active || !openFileId) return;
+    const id = openFileId;
+    let current = true;
+    mode = 'library';
+    selected = null;
+    link = '';
+    deleting = false;
+    void api<WorkspaceFile>(`/files/${encodeURIComponent(id)}`, 'GET', undefined, { cache: 'no-store' })
+      .then((file) => { if (current) selected = file; })
+      .catch((e) => { if (current) error = (e as Error).message; });
+    return () => { current = false; };
   });
   async function upload(file: File) {
     busy = true;

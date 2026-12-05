@@ -17,6 +17,8 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Added
 
+- Upload completion now opens saved media directly in Files & Code instead of leaving users in the image-only library; the file inventory refreshes after main-dialog uploads even when already open.
+
 - Fixed MP4 and other supported media/PDF uploads from the main Upload dialog and workspace drag-and-drop: files now save privately in Files & Code instead of entering the image processor.
 
 - Upgraded Code Studio to a VS Code-style editing surface: persistent line numbers in editable and shared views (including wrapped code), inline highlighting, active lines/brackets, indentation, undo/redo, find/replace, go-to-line, folding for supported modes and a cursor status bar.

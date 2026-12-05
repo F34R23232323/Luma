@@ -52,6 +52,7 @@
   let { children }: { children: Snippet } = $props();
   let appName = $derived($branding.name);
   let maxUploadMB = $state(20);
+  let filesRevision = $state(0);
   let user = $state<User | null>(null);
   let initialized = $state(true);
   let authOptions = $state({
@@ -996,7 +997,7 @@
         {#if can('library')}
           {#key user.id}
             <div hidden={page !== 'files'}>
-              <Files active={page === 'files'} canUpload={can('upload')} canShare={can('share')} {refresh}/>
+              <Files active={page === 'files'} canUpload={can('upload')} canShare={can('share')} {refresh} revision={filesRevision} openFileId={route.url.searchParams.get('file') || ''}/>
             </div>
             <div hidden={page !== 'compressor'}>
               <Compressor active={page === 'compressor' && !uploading} />
@@ -1816,7 +1817,8 @@
     defaultFolder={page === 'library' ? folder : ''}
     initialFiles={uploadFiles}
     close={() => (uploading = false)}
-    done={refresh}
+    done={() => { filesRevision++; void refresh(); }}
+    openFile={(id) => { uploading = false; void goto(`/workspace/files?file=${encodeURIComponent(id)}`); }}
     {toast}
   />{/if}
 {#if view}{#key view.id}<Viewer
