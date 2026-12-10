@@ -1,0 +1,131 @@
+/* Interaction-specific motion. Finite entrances never leave transformed ancestors
+   behind; dialogs, sticky controls and image dragging retain their containing blocks. */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.25, 1.25);
+}
+@keyframes luma-arrive {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes luma-unfold {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes luma-confirm {
+  0% { transform: scale(0.65); opacity: 0; }
+  65% { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes luma-slide {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes luma-breathe {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+@keyframes luma-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@keyframes luma-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='off']) .boot-screen > img { animation: luma-breathe 1.6s ease-in-out infinite; }
+  :root[data-motion='full'] .skeleton:nth-child(3n + 2) { animation-delay: 120ms; }
+  :root[data-motion='full'] .skeleton:nth-child(3n + 3) { animation-delay: 240ms; }
+  :root:not([data-motion='off']) .summary-chevron { transition: transform 220ms var(--ease-out); }
+  :root:not([data-motion='off']) :is(.app-shell .page-heading, .app-shell .heading-row, .folder-quick, .stat-card, .upload-item, .notice, .library-empty, .panel-empty) {
+    animation: luma-arrive var(--motion-time, 350ms) var(--ease-out) backwards;
+  }
+  :root:not([data-motion='off']) .app-shell .media-grid .media-card,
+  :root:not([data-motion='off']) .media-library .file-cards > article {
+    animation: luma-arrive var(--motion-time, 350ms) var(--ease-out) backwards;
+  }
+  :root:not([data-motion='off']) :is(.media-card, .file-cards > article, .folder-quick, .stat-card):nth-child(4n + 2) { animation-delay: 45ms; }
+  :root:not([data-motion='off']) :is(.media-card, .file-cards > article, .folder-quick, .stat-card):nth-child(4n + 3) { animation-delay: 90ms; }
+  :root:not([data-motion='off']) :is(.media-card, .file-cards > article, .folder-quick, .stat-card):nth-child(4n + 4) { animation-delay: 135ms; }
+  :root:not([data-motion='off']) :is(.custom-select-menu:popover-open, details[open] > .options-body) {
+    transform-origin: top center;
+    animation: luma-unfold var(--motion-time, 220ms) var(--ease-out);
+  }
+  :root:not([data-motion='off']) .selection-toolbar { animation: luma-unfold var(--motion-time, 220ms) var(--ease-out); }
+  :root:not([data-motion='off']) .toast-icon { animation: luma-confirm var(--motion-time, 350ms) var(--ease-spring); }
+  :root:not([data-motion='off']) .upload-item[data-state='done'] .file-icon {
+    color: var(--accent-ink, var(--accent));
+    animation: luma-confirm var(--motion-time, 350ms) var(--ease-spring);
+  }
+  :root:not([data-motion='off']) .upload-item[data-state='uploading'] .file-icon { animation: luma-breathe 1.5s ease-in-out infinite; }
+  :root:not([data-motion='off']) :is(.upload-item, .queue-summary) .progress > i {
+    position: relative;
+    overflow: hidden;
+    transition: width 240ms var(--ease-out);
+  }
+  :root[data-motion='full'] .upload-item[data-state='uploading'] .progress > i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, #fff6, transparent);
+    animation: luma-progress 1.4s linear infinite;
+  }
+  :root:not([data-motion='off']) .toggle > span { transition: transform 240ms var(--ease-spring), background 180ms; }
+  :root:not([data-motion='off']) :is(.library-tabs, .page-tabs, .inspector-tabs, .segmented) > button {
+    transition: color 180ms, background 180ms, border-color 180ms;
+  }
+  :root:not([data-motion='off']) .theme-grid > button {
+    transition: border-color 180ms, box-shadow 180ms, translate 220ms var(--ease-out);
+  }
+  :root[data-motion='full'] .theme-grid > button.active { animation: luma-confirm 260ms var(--ease-out); }
+  :root[data-motion='full'] .app-shell .sidebar nav > button {
+    transition: background 180ms, color 180ms, border-color 180ms, box-shadow 220ms, translate 220ms var(--ease-out);
+  }
+  :root[data-motion='full'] .app-shell .sidebar nav > button > svg,
+  :root[data-motion='full'] :is(.quick-upload-icon, .upload-orb, .folder-color, .button > svg, .icon-button > svg) {
+    transition: transform 240ms var(--ease-spring);
+  }
+  :root[data-motion='full'] .app-shell .upload-art .art-frame { transition: transform 350ms var(--ease-spring); }
+  :root[data-motion='full'] .app-shell .quick-upload:is(:hover, :focus-visible) .art-frame-back { transform: translate(-5px, -3px) rotate(-22deg); }
+  :root[data-motion='full'] .app-shell .quick-upload:is(:hover, :focus-visible) .art-frame-front { transform: translate(5px, -5px) rotate(17deg); }
+  :root[data-motion='full'] :is(.quick-upload, .upload-drop):is(:hover, :focus-within) :is(.quick-upload-icon, .upload-orb) { transform: translateY(-3px); }
+  :root[data-motion='full'] .selection-checkbox.checked svg { animation: luma-confirm 220ms var(--ease-spring); }
+  :root[data-motion='full'] .image-star.favorite svg { animation: luma-confirm 260ms var(--ease-spring); }
+  :root[data-motion='full'] .viewer .inspector { animation: luma-slide 300ms var(--ease-out); }
+  @media (hover: hover) and (pointer: fine) {
+    :root[data-motion='full'] .app-shell .sidebar nav > button:hover { translate: 3px 0; }
+    :root[data-motion='full'] .folder-quick:hover .folder-color { transform: rotate(-6deg) scale(1.06); }
+    :root[data-motion='full'] .button:hover:not(:disabled) > svg { transform: translateY(-2px); }
+    :root[data-motion='full'] .icon-button:hover:not(:disabled) > svg { transform: scale(1.12); }
+    :root[data-motion='full'] .theme-grid > button:hover { translate: 0 -3px; }
+  }
+  /* Subtle mode keeps short fades and removes stagger and decorative movement. */
+  :root[data-motion='subtle'] :is(.app-shell .page-heading, .app-shell .heading-row, .app-shell .media-grid .media-card, .media-library .file-cards > article, .folder-quick, .stat-card, .upload-item, .notice, .library-empty, .panel-empty, .custom-select-menu:popover-open, details[open] > .options-body, .selection-toolbar, .toast-icon, .upload-item .file-icon) {
+    animation-name: luma-fade;
+    animation-duration: 120ms;
+    animation-delay: 0s;
+    animation-iteration-count: 1;
+  }
+  :root[data-motion='subtle'] .main-content:is(.page-enter-a, .page-enter-b) { animation: luma-fade 120ms ease-out; }
+}
+
+/* Override delays as well as durations: disabled motion must never hide new UI. */
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation: none !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+:root[data-motion='off']::view-transition-group(*),
+:root[data-motion='off']::view-transition-old(*),
+:root[data-motion='off']::view-transition-new(*) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}

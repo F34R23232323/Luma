@@ -5,7 +5,7 @@
 
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import { fade, fly } from 'svelte/transition';
+  import { fade, dialog } from './motion';
   import Icon from './Icon.svelte';
   let {
     title,
@@ -86,7 +86,7 @@
     tabindex="-1"
     bind:this={el}
     onkeydown={keys}
-    transition:fly={{ y: 14, duration: 180 }}
+    transition:dialog
   >
     <div class="modal-header">
       <div>

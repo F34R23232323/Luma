@@ -1,5 +1,11 @@
 # Verification record
 
+## Interface motion — 2026-12-10
+
+Svelte checks passed with zero errors/warnings, and the production build passed with the existing large-chunk advisory. Nine focused Chrome regressions passed: motion preferences and dialog focus, section navigation/history, desktop/mobile dropdowns and inspector/analytics layout, both MP4 upload entry points and upload destinations. The motion test was rerun after strengthening its hover assertion and passed; it verifies full-mode card entrances and a changing illustration transform, subtle fades, no CSS animation in disabled/reduced modes, dialog cleanup and keyboard focus restoration.
+
+The focused synthetic documentation capture passed, including desktop/mobile/light-theme layouts and new upload-hover/dialog snapshots (`workspace-motion.png`, `dialog-motion.png`). These are static interaction-state previews, not recordings of animation timing. Browser tests use mocked APIs; deployment, backend integration, physical devices and other browsers were not verified. No dependency, API or database changes were made.
+
 ## Workspace visual refresh — 2026-12-10
 
 `npm run check` passed with zero errors/warnings; the production build passed with the existing large-client-chunk advisory. Six focused Chrome UI regressions passed with a clean runner exit: section URLs/history, desktop/mobile custom dropdowns and ShareX configuration, desktop/mobile analytics and inspector layouts, and upload destination selection. These used mocked APIs, not backend integration.

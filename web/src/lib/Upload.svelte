@@ -799,7 +799,7 @@
         </div>
       </div>
       <div class="upload-queue">
-        {#each queue as item (item.id)}<div class="upload-item">
+        {#each queue as item (item.id)}<div class="upload-item" data-state={item.state}>
             <div class="file-icon"><Icon name={item.state === 'done' ? 'check' : 'file'} /></div>
             <div class="upload-item-body">
               <strong>{item.file.webkitRelativePath || item.file.name}</strong><span>

@@ -2,6 +2,7 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import '@fontsource-variable/inter';
   import '../app.css';
+  import '../motion.css';
   import { branding, brandAsset, loadBranding } from '#lib/branding.ts';
   import type { LayoutData } from './$types';
   let { children, data }: { children: Snippet; data: LayoutData } = $props();

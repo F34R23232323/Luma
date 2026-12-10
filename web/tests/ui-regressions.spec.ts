@@ -195,6 +195,41 @@ async function navigate(page: Page, name: string) {
     .click();
 }
 
+test('workspace motion supports full, subtle, off and system reduced motion', async ({ page }) => {
+  const errors = await mockApp(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const card = page.locator('.media-card').first();
+  await expect(card).toHaveCSS('animation-name', 'luma-arrive');
+  const restingFrame = await page.locator('.art-frame-front').evaluate((el) => getComputedStyle(el).transform);
+  await page.locator('.quick-upload').hover();
+  await expect.poll(() => page.locator('.art-frame-front').evaluate((el) => getComputedStyle(el).transform)).not.toBe(restingFrame);
+
+  for (const mode of ['subtle', 'off', 'full']) {
+    await page.evaluate((value) => { document.documentElement.dataset.motion = value; }, mode);
+    if (mode === 'full') await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(card).toHaveCSS('animation-name', mode === 'subtle' ? 'luma-fade' : 'none');
+    await expect(card).toHaveCSS('animation-delay', '0s');
+    await page.getByRole('button', { name: 'New folder', exact: true }).click();
+    const modal = page.getByRole('dialog');
+    await expect(modal).toBeVisible();
+    await expect.poll(() => modal.evaluate((el) => el.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
+    await expect(modal).toHaveCSS('transform', 'none');
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'New folder', exact: true })).toBeFocused();
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  const modal = page.getByRole('dialog');
+  await expect(modal).toBeVisible();
+  // Finish the transition and verify it does not leave a transformed fixed container.
+  await expect.poll(() => modal.evaluate((el) => el.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
+  await expect(modal).toHaveCSS('transform', 'none');
+  await page.keyboard.press('Escape');
+  await expect(modal).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('workspace sections have direct URLs and follow browser history', async ({ page }) => {
   const errors = await mockApp(page);
   await navigate(page, 'Dashboard');

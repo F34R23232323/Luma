@@ -5,7 +5,7 @@
   import { goto } from '$app/navigation';
   import { page as route } from '$app/state';
   import { onMount, tick, type Snippet } from 'svelte';
-  import { fade, fly } from 'svelte/transition';
+  import { fly, motionLevel } from '#lib/motion.ts';
   import Icon from '#lib/Icon.svelte';
   import Avatar from '#lib/Avatar.svelte';
   import LibraryControls, { type Filters } from '#lib/LibraryControls.svelte';
@@ -575,7 +575,7 @@
     }
   }
   async function animateView(nextImage: Media | null) {
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!document.startViewTransition || motionLevel() !== 'full') {
       view = nextImage;
       return;
     }

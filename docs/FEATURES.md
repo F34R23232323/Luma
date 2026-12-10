@@ -4,6 +4,8 @@ This matrix maps the delivered implementation to the 31-section brief. Limits an
 
 The workspace uses a theme-aware studio treatment: prominent library headings, an illustrated upload area, framed media/folder cards, clear active navigation and coordinated dashboard panels. Desktop, light-theme and mobile examples are available in `screenshots/library.png`, `screenshots/library-light.png` and `screenshots/mobile-library.png`; these use synthetic fixtures.
 
+Interface motion covers card entrances, navigation and icon hovers, upload illustrations, dialogs, menus, filters, selection/favorite feedback, upload progress and completion, and loading states. Appearance offers full, subtle and disabled motion; system reduced-motion preferences take priority. Subtle mode removes decorative motion from the new effects and uses brief fades. Finite entrance animations release their transforms after completion so fixed dialogs and sticky controls retain their positioning.
+
 | Area | Implemented | Remaining / limitations |
 | --- | --- | --- |
 | Architecture | SvelteKit/TypeScript, modular Axum API, PostgreSQL migrations, Redis, Rust worker, local/S3 abstraction, Docker Compose | Independent production audit, HA/load testing |

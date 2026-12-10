@@ -113,6 +113,17 @@ test('capture the public documentation tour with synthetic data', async ({ page,
   await shot('library-filters', 'Search and filters');
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
   if (process.env.LUMA_DOCS_GALLERY_ONLY === '1') {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.evaluate(() => { document.documentElement.dataset.motion = 'full'; });
+    await page.locator('.quick-upload').hover();
+    await shot('workspace-motion', 'Upload illustration interaction');
+    await page.getByRole('button', { name: 'New folder', exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await shot('dialog-motion', 'Workspace dialog');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => { document.documentElement.dataset.motion = 'off'; });
     await page
       .getByRole('navigation', { name: 'Folders', exact: true })
       .getByRole('button', { name: /Screenshots/ })
