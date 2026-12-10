@@ -1,5 +1,9 @@
 # Verification record
 
+## GIF and video card previews — 2026-12-10
+
+`npm run check` passed with zero errors/warnings and `npm run build` passed with the existing large-client-chunk advisory. All five video regression cases reported passing in installed Chrome with mocked APIs, including visibly changing GIF preview frames and decoded nonblank video pixels while paused, plus the existing playback/conversion/export flows. The runner stalled during Windows server teardown and was stopped after all case results; this is not a clean runner exit. The refreshed synthetic media-library screenshot was visually inspected. No live deployment or backend integration was tested. GIF previews use the full stored GIF and preserve its looping; video preview codec support remains browser-dependent.
+
 ## Shared non-image workspace UI — 2026-12-05
 
 Svelte checks passed with zero errors/warnings and the production build passed with the existing large-client-chunk advisory. Five focused local Chrome cases reported passing against mocked API data: code editing/draft diagnostics, private paste sharing/revocation, public code viewing, audio/PDF previews with inspector toggling and mobile overflow, and video toolbar navigation through actual GIF export/private-upload requests and PNG frame handoff. The video case needed a longer initial library-ready wait on this Windows runner. Each browser run stalled during teardown after reporting case results and was stopped; these are individual passing case results, not clean runner exits.

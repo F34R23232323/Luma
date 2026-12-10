@@ -95,8 +95,15 @@
           >
             {#if file.kind === 'video'}<video
                 src={fileContent(file.id)}
-                preload="none"
+                preload="metadata"
                 muted
+                playsinline
+                onloadedmetadata={(event) => {
+                  const video = event.currentTarget;
+                  if (Number.isFinite(video.duration) && video.duration > 0) {
+                    video.currentTime = Math.min(0.1, video.duration / 2);
+                  }
+                }}
                 tabindex="-1"
               >
                 <track kind="captions" />

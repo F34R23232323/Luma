@@ -1482,7 +1482,7 @@
                         onclick={() => animateView(m)}
                       >
                         <img
-                          src={thumb(m)}
+                          src={m.extension === 'gif' && !m.deleted_at ? direct(m) : thumb(m)}
                           alt=""
                           style:view-transition-name={!view && transitionImage === m.id
                             ? 'luma-selected-image'
@@ -1549,7 +1549,7 @@
                           style:view-transition-name={!view && transitionImage === m.id
                             ? 'luma-selected-image'
                             : 'none'}
-                          src={thumb(m)}
+                          src={m.extension === 'gif' && !m.deleted_at ? direct(m) : thumb(m)}
                           alt={m.description || m.title}
                           loading={i < 6 ? 'eager' : 'lazy'}
                           style:aspect-ratio={layout === 'grid' ? '1' : String(m.width / m.height)}

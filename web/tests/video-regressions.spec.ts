@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { responseFor } from './preview-data.mjs';
+import { responseFor, images } from './preview-data.mjs';
 
 const clip = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -28,6 +28,21 @@ const media = [
     mime: 'application/pdf'
   }
 ];
+
+test('GIF library preview plays the original animation without opening it', async ({ page }) => {
+  await mock(page);
+  const gif = { ...images[0], extension: 'gif', mime: 'image/gif', frames: 2, width: 1, height: 1 };
+  await page.route('**/api/v1/images?*', (route) => route.fulfill({ json: { images: [gif], total: 1 } }));
+  // Synthetic looping red/blue GIF, with a 100 ms delay on each frame.
+  const body = Buffer.from('47494638396101000100800000ff00000000ff21ff0b4e45545343415045322e30030100000021f904000a0000002c000000000100010000020244010021f904000a0000002c00000000010001000002024c01003b', 'hex');
+  await page.route(`**/i/${gif.id}.gif`, (route) => route.fulfill({ body, contentType: 'image/gif' }));
+  await page.goto('/');
+  const image = page.getByRole('button', { name: 'Open Violet horizon', exact: true }).locator('img');
+  await expect(image).toHaveAttribute('src', `/i/${gif.id}.gif`, { timeout: 15000 });
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth === 1)).toBe(true);
+  const first = (await image.screenshot()).toString('base64');
+  await expect.poll(async () => (await image.screenshot()).toString('base64') !== first).toBe(true);
+});
 async function mock(page: Page) {
   const wav = Buffer.alloc(1644);
   wav.write('RIFF'); wav.writeUInt32LE(1636, 4); wav.write('WAVEfmt ', 8);
@@ -82,6 +97,22 @@ test('library video opens editor, exports a real trimmed GIF, saves privately an
     page.getByRole('button', { name: 'Open Violet horizon', exact: true })
   ).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole('button', { name: 'Open media motion.mp4' })).toBeVisible();
+  const preview = page.getByRole('button', { name: 'Open media motion.mp4' }).locator('video');
+  await preview.scrollIntoViewIfNeeded();
+  await expect.poll(() => preview.evaluate((video: HTMLVideoElement) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 90;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(video, 0, 0);
+    const pixels = context.getImageData(0, 0, 160, 90).data;
+    return {
+      decoded: video.readyState >= 2,
+      width: video.videoWidth,
+      paused: video.paused,
+      painted: pixels.some((value, index) => index % 4 !== 3 && value > 50)
+    };
+  })).toEqual({ decoded: true, width: 160, paused: true, painted: true });
   await page.screenshot({ path: '../docs/screenshots/media-library.png', fullPage: true });
   await page.getByRole('button', { name: 'Open media motion.mp4' }).click();
   await page.getByRole('dialog', { name: 'motion.mp4' }).getByRole('button', { name: 'Edit video / make GIF', exact: true }).click();

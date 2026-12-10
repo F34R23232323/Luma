@@ -6,6 +6,8 @@ Open a media card to play or download it, or manage its share link. **Edit / mak
 
 ## Video & GIF editor
 
+Library video cards load metadata and seek briefly into the clip to show a paused frame without autoplay or audio. Preview decoding depends on browser codec support. GIF image cards load the full GIF with its stored timing and looping; large GIF previews can use more bandwidth than thumbnails. Deleted images retain their protected Trash preview route.
+
 Open the editor and select **Video & GIF editor**, choose a local MP4/M4V/WebM, or use a library video's editing action. Choose clip start, duration, maximum dimension, frame rate, palette and looping. **Convert to GIF** exports the selected segment without audio; **Capture PNG frame** captures the frame at the start time. Download either result or save it privately to the image library using the normal authenticated image upload pipeline. **Edit captured frame** opens the PNG in the image editor, with its existing unsaved-project confirmation.
 
 The source video remains unchanged. Exporting a clip or editing a captured frame does not alter or remove the source or its existing share links. GIF palette conversion is lossy. No server video transcoding, timeline layers, audio editing or video-format export is provided.
