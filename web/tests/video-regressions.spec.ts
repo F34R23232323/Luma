@@ -43,6 +43,46 @@ test('GIF library preview plays the original animation without opening it', asyn
   const first = (await image.screenshot()).toString('base64');
   await expect.poll(async () => (await image.screenshot()).toString('base64') !== first).toBe(true);
 });
+
+test('video output tabs, presets, playhead capture and reusable unlisted links', async ({ page, context }) => {
+  const { errors, uploads } = await mock(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/workspace/editor');
+  await page.getByRole('button', { name: 'Video & GIF editor', exact: true }).click();
+  const editor = page.getByRole('region', { name: 'Video editor', exact: true });
+  await editor.getByLabel('Choose video to edit').setInputFiles('tests/fixtures/video-test.mp4');
+  await editor.getByRole('button', { name: 'Fast', exact: true }).click();
+  await expect(editor.getByLabel('Video output size')).toHaveValue('320');
+  await expect(editor.getByLabel('Video frame rate')).toHaveValue('8');
+  await editor.locator('.stage video').evaluate((video: HTMLVideoElement) => new Promise<void>((resolve) => {
+    video.addEventListener('seeked', () => resolve(), { once: true }); video.currentTime = 0.5;
+  }));
+  await editor.getByRole('button', { name: 'Use playhead' }).click();
+  await expect(editor.getByLabel('Video clip start')).toHaveValue('0.5');
+  await editor.getByRole('button', { name: 'APNG', exact: true }).click();
+  await editor.getByRole('button', { name: 'Convert to APNG', exact: true }).click();
+  await expect(editor.getByRole('button', { name: 'Download APNG' })).toBeVisible({ timeout: 30000 });
+  const download = page.waitForEvent('download');
+  await editor.getByRole('button', { name: 'Download APNG' }).click();
+  const bytes = readFileSync((await (await download).path())!);
+  expect(bytes.subarray(1,4).toString()).toBe('PNG');
+  const control = bytes.indexOf(Buffer.from('acTL'));
+  expect(control).toBeGreaterThan(0);
+  expect(bytes.readUInt32BE(control + 4)).toBeGreaterThan(1);
+  await editor.getByRole('button', { name: 'Save unlisted & copy link' }).click();
+  const link = editor.getByLabel('Unlisted media link');
+  await expect(link).toHaveValue(/\/i\/gif-result.gif$/);
+  expect(uploads[0].options).toMatchObject({ visibility: 'unlisted', format: 'png' });
+  await editor.getByRole('button', { name: 'Copy link', exact: true }).click();
+  expect(uploads).toHaveLength(1);
+  await editor.getByRole('button', { name: 'Frame capture', exact: true }).click();
+  await editor.getByRole('button', { name: 'Capture PNG frame', exact: true }).click();
+  await expect(editor.getByRole('button', { name: 'Download PNG' })).toBeVisible();
+  await expect(link).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
 async function mock(page: Page) {
   const wav = Buffer.alloc(1644);
   wav.write('RIFF'); wav.writeUInt32LE(1636, 4); wav.write('WAVEfmt ', 8);

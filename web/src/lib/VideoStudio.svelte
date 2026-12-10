@@ -4,18 +4,20 @@
   import { convertVideo } from './video';
   import { settingsFor, type CompressionResult } from './compression';
   import { fileContent, type WorkspaceFile } from './files';
-  import { bytes } from './types';
+  import { bytes, copy } from './types';
   import { downloadBlob, uploadStudio } from './studio';
   let {
     active = true,
     incoming = null,
     canUpload = false,
+    canShare = false,
     refresh = async () => {},
     editFrame = () => {}
   }: {
     active?: boolean;
     incoming?: WorkspaceFile | null;
     canUpload?: boolean;
+    canShare?: boolean;
     refresh?: () => Promise<void>;
     editFrame?: (file: File) => void;
   } = $props();
@@ -35,6 +37,23 @@
   let controller = $state.raw<AbortController>();
   let opening = $state(false);
   let player = $state<HTMLVideoElement>();
+  let mode = $state<'gif' | 'apng' | 'frame'>('gif');
+  let elapsed = $state(0);
+  let sourceDuration = $state(0);
+  let previewing = $state(false);
+  let savedLink = $state('');
+  const plannedFrames = $derived(mode === 'frame' ? 1 : Math.ceil(Math.min(duration || 0, sourceDuration ? Math.max(0, sourceDuration - start) : duration || 0) * (fps || 0)));
+  function preset(name: 'fast' | 'balanced' | 'detail') {
+    [width, fps, colors] = name === 'fast' ? [320, 8, 64] : name === 'balanced' ? [480, 10, 128] : [640, 15, 256];
+  }
+  function usePlayhead() { if (player) start = Math.min(600, Math.round(player.currentTime * 10) / 10); }
+  async function previewClip() {
+    if (!player) return;
+    if (!Number.isFinite(start) || !Number.isFinite(duration) || start < 0 || start >= sourceDuration || duration <= 0) { error = 'Choose a valid start time and clip length before previewing.'; return; }
+    player.currentTime = start;
+    previewing = true;
+    try { await player.play(); } catch { previewing = false; }
+  }
   $effect(() => {
     if (!active) player?.pause();
   });
@@ -42,6 +61,8 @@
     if (output) URL.revokeObjectURL(output);
     output = '';
     result = null;
+    savedLink = '';
+    elapsed = 0;
   }
   function choose(next: File) {
     if (busy) return;
@@ -60,6 +81,8 @@
     file = next;
     url = URL.createObjectURL(next);
     start = 0;
+    sourceDuration = 0;
+    previewing = false;
   }
   $effect(() => {
     if (!incoming) return;
@@ -94,6 +117,7 @@
     error = '';
     clearResult();
     controller = new AbortController();
+    const began = performance.now();
     try {
       const settings = {
         ...settingsFor('custom'),
@@ -103,7 +127,7 @@
         width,
         height: width,
         fit: 'inside' as const,
-        format: still ? ('png' as const) : ('gif' as const),
+        format: still ? ('png' as const) : mode === 'apng' ? ('apng' as const) : ('gif' as const),
         animation: !still,
         colors: still ? 256 : colors,
         loop,
@@ -116,8 +140,9 @@
         (message) => (status = message)
       );
       result = encoded;
+      elapsed = (performance.now() - began) / 1000;
       output = URL.createObjectURL(encoded.blob);
-      status = still ? 'Frame ready to edit.' : 'GIF ready. The original video is unchanged.';
+      status = still ? 'Frame ready to edit.' : `${encoded.format.toUpperCase()} ready. The original video is unchanged.`;
     } catch (e) {
       error = (e as Error).message;
       status = '';
@@ -126,20 +151,26 @@
       controller = undefined;
     }
   }
-  async function save() {
+  async function save(share = false) {
     if (!result || !file || busy) return;
+    if (share && !canShare) return;
+    if (share && savedLink) { await copy(savedLink).catch(() => { error = 'Could not copy. Select the link below instead.'; }); return; }
     busy = true;
     error = '';
     try {
-      await uploadStudio(
+      const saved = await uploadStudio(
         result.blob,
         file.name.replace(/\.[^.]+$/, '') + '-clip',
-        result.format,
-        'private',
+        result.format === 'apng' ? 'png' : result.format,
+        share ? 'unlisted' : 'private',
         (n) => (status = `Saving ${n}%`)
       );
-      await refresh();
-      status = 'Saved privately to the image library.';
+      status = share ? 'Saved unlisted. Anyone with the link can view it.' : 'Saved privately to the image library.';
+      if (share) {
+        savedLink = new URL(saved.url, location.origin).href;
+        await copy(savedLink).catch(() => { error = 'Saved successfully. Select the link below to copy it manually.'; });
+      }
+      void refresh().catch(() => {});
     } catch (e) {
       error = (e as Error).message;
     } finally {
@@ -187,7 +218,9 @@
   <div class="video-layout">
     <div class="stage">
       {#if file}<div class="file-title">{file.name} <span>{bytes(file.size)} · Original</span></div>
-        <video bind:this={player} controls preload="metadata" src={url}>
+        <video bind:this={player} controls preload="metadata" src={url}
+          onloadedmetadata={() => { sourceDuration = Number.isFinite(player?.duration) ? player!.duration : 0; }}
+          ontimeupdate={() => { if (previewing && player && player.currentTime >= start + duration) { player.pause(); previewing = false; } }}>
           <track kind="captions" />
         </video>{:else}<div class="empty">
           <span>▷</span>
@@ -199,11 +232,26 @@
       class="controls"
       onsubmit={(e) => {
         e.preventDefault();
-        void convert();
+        void convert(mode === 'frame');
       }}
     >
-      <h2>Clip settings</h2>
+      <div class="page-tabs" aria-label="Video output tools">
+        {#each [['gif', 'GIF'], ['apng', 'APNG'], ['frame', 'Frame capture']] as [key, label]}
+          <button type="button" class:active={mode === key} aria-pressed={mode === key} disabled={busy || opening} onclick={() => { mode = key as typeof mode; }}>{label}</button>
+        {/each}
+      </div>
+      <h2>{mode === 'frame' ? 'Capture a moment' : 'Clip settings'}</h2>
       <p>Times are in seconds. GIFs have no audio.</p>
+      <div class="preset-buttons" aria-label="Conversion presets">
+        <button type="button" class="button small" disabled={busy || opening} onclick={() => preset('fast')}>Fast</button>
+        <button type="button" class="button small" disabled={busy || opening} onclick={() => preset('balanced')}>Balanced</button>
+        <button type="button" class="button small" disabled={busy || opening} onclick={() => preset('detail')}>Detail</button>
+      </div>
+      <p class="form-hint">Fast uses 320px / 8 FPS / 64 colors. Fewer pixels and frames mean less conversion work.</p>
+      <div class="preset-buttons">
+        <button type="button" class="button small" disabled={!file || busy || opening} onclick={usePlayhead}>Use playhead</button>
+        <button type="button" class="button small" disabled={!file || busy || opening || start >= sourceDuration} onclick={previewClip}>Preview clip</button>
+      </div>
       <label>
         Start time<input
           aria-label="Video clip start"
@@ -258,18 +306,19 @@
         </select>
       </label>
       <label class="check">
-        <input type="checkbox" bind:checked={loop} disabled={busy || opening} />Loop GIF
+        <input type="checkbox" bind:checked={loop} disabled={busy || opening} />Loop animation
       </label>
       <button class="button primary" disabled={!file || busy || opening}>
-        Convert to GIF
-      </button><button
+        {mode === 'frame' ? 'Capture PNG frame' : `Convert to ${mode.toUpperCase()}`}
+      </button>{#if mode !== 'frame'}<button
         class="button"
         type="button"
         disabled={!file || busy || opening}
         onclick={() => convert(true)}
       >
         Capture PNG frame
-      </button>
+      </button>{/if}
+      <p class="form-hint">{plannedFrames} planned frames{sourceDuration ? ` · ${sourceDuration.toFixed(1)}s source` : ''}. {mode === 'apng' ? 'APNG keeps more color detail but can be larger than GIF.' : 'Shorter clips return smaller files and quicker links.'}</p>
       {#if busy && controller}<button
           class="button"
           type="button"
@@ -287,6 +336,7 @@
         <h2>{result.format.toUpperCase()} · {bytes(result.blob.size)}</h2>
         <p>
           {result.width} × {result.height} · {result.frames} frames · {result.duration.toFixed(2)} seconds
+          · converted in {elapsed.toFixed(2)}s
         </p>
         <div class="actions">
           <button
@@ -298,9 +348,9 @@
               )}
           >
             Download {result.format.toUpperCase()}
-          </button>{#if canUpload}<button class="button" disabled={busy || opening} onclick={save}>
+          </button>{#if canUpload}<button class="button" disabled={busy || opening} onclick={() => save()}>
               Save to image library
-            </button>{/if}{#if result.format === 'png'}<button
+            </button>{/if}{#if canUpload && canShare}<button class="button" disabled={busy || opening} onclick={() => save(true)}>{savedLink ? 'Copy link' : 'Save unlisted & copy link'}</button>{/if}{#if result.format === 'png'}<button
               class="button"
               onclick={() =>
                 editFrame(new File([result!.blob], 'video-frame.png', { type: 'image/png' }))}
@@ -309,6 +359,8 @@
             </button>{/if}
         </div>
       </div>
+      {#if canUpload && canShare}<p class="form-hint">Unlisted links can be opened by anyone who has the URL. Private saves still require sign-in.</p>{/if}
+      {#if savedLink}<label>Unlisted media link<input readonly value={savedLink} onclick={(e) => e.currentTarget.select()} /></label>{/if}
     </section>{/if}
   <p class="limits">
     MP4/M4V and WebM · 20 MiB input/output · up to 30 seconds · browser-supported codecs. Large
@@ -317,6 +369,8 @@
 </section>
 
 <style>
+  .preset-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .page-tabs { gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
   .video-studio {
     max-width: 1440px;
     margin: auto;
@@ -362,6 +416,7 @@
     background: var(--panel, var(--bg));
   }
   .stage {
+    align-self: start;
     min-height: 400px;
     background: #100e17;
     color: #f4f0ff;
@@ -425,6 +480,7 @@
     display: flex;
     align-items: center;
   }
+  .result > .form-hint, .result > label { grid-column: 1 / -1; min-width: 0; }
   .check input {
     width: auto;
   }

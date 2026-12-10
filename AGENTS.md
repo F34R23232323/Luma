@@ -20,6 +20,7 @@ Read the current source before changing behavior. `docs/FEATURES.md` describes f
 | `web/static/` | Default logo/favicon, offline shell, manifest and downloadable SDKs |
 | `api/src/main.rs` | CLI modes, router, application startup and migrations |
 | `api/src/` | Domain modules: authentication, media, processing, storage, sharing, accounts, integrations, analytics and worker |
+| `api/src/video.rs` | Bounded FFmpeg/FFprobe H.264 MP4-to-GIF conversion for profile-authenticated ShareX uploads; browser/private file uploads remain separate |
 | `api/migrations/` | Ordered SQLx PostgreSQL migrations; add new migrations, preserve existing ones |
 | `config/` | Example TOML and reverse-proxy configuration; `processing.toml` holds non-secret processing defaults |
 | `compose*.yaml`, `Dockerfile`, `deploy/` | Production, development and disposable test deployments |
@@ -33,6 +34,7 @@ Read the current source before changing behavior. `docs/FEATURES.md` describes f
 - Fresh deployment: `sh scripts/configure.sh`, set the exact browser origin in `.env` as `PUBLIC_URL`, then `docker compose up -d --build`. Read the private setup key with `docker compose exec api cat /data/setup-key` and finish the setup wizard. There is no default administrator password.
 - Frontend: `npm ci --prefix web`, `npm run check`, `npm run build`. `npm run dev` starts Vite on port 5173. Use the development Compose override and matching `PUBLIC_URL`; see README. On Windows run shell scripts in WSL or Git Bash.
 - Rust: `cargo fmt --manifest-path api/Cargo.toml --check`, `cargo test --manifest-path api/Cargo.toml --locked`. Never silently regenerate dependency versions to get a build passing.
+- Recording conversion: install FFmpeg/FFprobe for native API runs (included in the API container). Run `cargo test --manifest-path api/Cargo.toml --locked video::tests -- --include-ignored --nocapture` to include the synthetic MP4 conversion test; `LUMA_VIDEO_FIXTURE` can override its fixture path. `tests/profiles.py` covers real profile MP4 uploads in an isolated deployment.
 - UI fixtures: `npm --prefix web run test:ui`. Documentation capture: `npm --prefix web run screenshots` (install Chromium first with `cd web` then `npx playwright install chromium`). The capture uses isolated mocked API data and real Svelte UI.
 - Full integration: follow `docs/TESTING.md`, `compose.test.yaml`, `scripts/test-api.sh` and `web/playwright.config.ts`. Test API/web ports are 18080/13001; the UI preview uses 18081/5175. Never run destructive fixtures against a user's deployment.
 - API contract: update `api/openapi.json` and `docs/API-REFERENCE.md` using `scripts/api-spec.py` when applicable; run its `--check` mode. Keep downloadable `web/static/sdk/` clients aligned with `scripts/` clients.

@@ -5437,7 +5437,7 @@
       "post": {
         "operationId": "media_upload",
         "summary": "Upload",
-        "description": "Multipart field file. Profile bearer tokens apply live server-side routing and cannot override it through query parameters. Session or personal upload tokens use upload defaults. Session mutations require a matching Origin header.",
+        "description": "Multipart field file. Profile bearer tokens apply live server-side routing and cannot override it through query parameters. Profile H.264 MP4 recordings up to 30 seconds convert to GIF using options.video_gif (fast/balanced/detail/disabled); ready URLs include conversion_ms/ingest_ms/total_ms under timings. Session or personal upload tokens use image upload defaults. See docs/VIDEO.md for recording bounds and FFmpeg requirements. Session mutations require a matching Origin header.",
         "tags": [
           "upload"
         ],
@@ -12605,6 +12605,9 @@
                 "type": "null"
               }
             ]
+          },
+          "video_gif": {
+            "type": "string"
           }
         },
         "additionalProperties": false

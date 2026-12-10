@@ -8,6 +8,7 @@
     date,
     relative,
     saveFile,
+    copy,
     type Profile,
     type Folder,
     type Collection,
@@ -42,6 +43,8 @@
   let retainMetadata = $state(false);
   let useFolderDefaults = $state(true);
   let outputFormat = $state('original');
+  let videoGif = $state('fast');
+  let lastTest = $state<{ url: string; conversion: number; ingest: number; total: number } | null>(null);
   let quality = $state(90);
   let filenamePattern = $state('{name}');
   let duplicates = $state('keep');
@@ -82,6 +85,7 @@
     retainMetadata = extra?.upload?.retain_metadata || false;
     useFolderDefaults = extra?.upload?.use_folder_defaults ?? true;
     outputFormat = extra?.upload?.format || 'original';
+    videoGif = extra?.video_gif || 'fast';
     quality = extra?.upload?.quality || 90;
     filenamePattern = extra?.upload?.filename_pattern || '{name}';
     duplicates = extra?.upload?.duplicates || 'keep';
@@ -119,6 +123,7 @@
           expires_hours: expiryHours,
           max_size: Math.round(maxSize * 1024 ** 2),
           options: {
+            video_gif: videoGif,
             upload: {
               format: outputFormat,
               quality,
@@ -204,6 +209,7 @@
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
+      lastTest = { url: data.url, conversion: data.timings?.conversion_ms || 0, ingest: data.timings?.ingest_ms || 0, total: data.timings?.total_ms || 0 };
       toast(`Test upload succeeded${data.folder ? ' → ' + data.folder : ''}`);
       load();
       refresh();
@@ -228,7 +234,7 @@
   </div>
 </div>
 <div class="page-tabs">
-  {#each [['profiles', 'Upload profiles'], ['guide', 'Setup guide'], ['api', 'API reference']] as [key, label]}<button
+  {#each [['profiles', 'Upload profiles'], ['recordings', 'Recordings & speed'], ['guide', 'Setup guide'], ['api', 'API reference']] as [key, label]}<button
       class:active={tab === key}
       onclick={() => (tab = key)}
     >
@@ -310,6 +316,26 @@
           </div>
         </article>{/each}
     </div>{/if}
+{:else if tab === 'recordings'}<section class="panel">
+    <div class="eyebrow">RECORD → UPLOAD → GIF LINK</div>
+    <h2>Less waiting. Smaller recordings.</h2>
+    <p>Send an H.264 MP4 directly to your Luma custom file uploader. Luma converts it to a looping GIF before returning the final link. Audio is removed. The source MP4 is not stored by this upload path.</p>
+    <div class="recording-presets">
+      {#each [['Fast GIF', '480px · 10 FPS', 'Fixed palette, lowest conversion work. Best for quick screen captures.'], ['Balanced GIF', '640px · 15 FPS', 'Per-frame colors for clearer UI and smoother motion.'], ['Detail GIF', '800px · 20 FPS', 'More detail and frames; larger files and longer processing.']] as [name, size, description]}
+        <article><h3>{name}</h3><strong>{size}</strong><p>{description}</p></article>
+      {/each}
+    </div>
+    <p>Choose a preset under your profile’s Processing & links settings. Recording limits: 30 seconds, 20 MiB or the lower profile limit, H.264 MP4. Record only the region you need. Existing GIF uploads also work.</p>
+    <p>Import the latest configuration and select it for <strong>File uploader</strong> as well as Image uploader. Use Direct image for the final GIF URL; choose Unlisted only when anyone with the link should be able to view it. Private links require sign-in.</p>
+    <h3>Find where the time goes</h3>
+    <p>The upload response separates conversion, ingest/storage and total server time. Local recording and network transfer add to the end-to-end wait. Test a recording from the exported configuration dialog to see its timings here.</p>
+    {#if lastTest}<div class="recording-presets" aria-label="Last test timings">
+      <article><h3>Convert</h3><strong>{(lastTest.conversion / 1000).toFixed(2)}s</strong></article>
+      <article><h3>Validate & store</h3><strong>{(lastTest.ingest / 1000).toFixed(2)}s</strong></article>
+      <article><h3>Total server time</h3><strong>{(lastTest.total / 1000).toFixed(2)}s</strong></article>
+    </div>{/if}
+    {#if lastTest}<label>Last test link<input readonly value={lastTest.url} onclick={(e) => e.currentTarget.select()} /></label><button class="button" onclick={() => copy(lastTest!.url).then(() => toast('Link copied')).catch(() => toast('Select the link to copy it manually'))}>Copy test link</button>{/if}
+  </section>
 {:else if tab === 'guide'}<div class="guide-layout">
     <section class="panel">
       <h2>From first capture to first link.</h2>
@@ -583,6 +609,14 @@
                 <small>Used when an upload is saved as JPEG.</small>
               </label>
               <label>
+                Recording conversion<select use:customSelect={videoGif} bind:value={videoGif}>
+                  <option value="fast">Fast GIF · 480px / 10 FPS</option>
+                  <option value="balanced">Balanced GIF · 640px / 15 FPS</option>
+                  <option value="detail">Detail GIF · 800px / 20 FPS</option>
+                  <option value="disabled">Disabled · reject MP4</option>
+                </select><small>H.264 MP4 up to 30 seconds. Recordings always become GIFs.</small>
+              </label>
+              <label>
                 Filename pattern<input maxlength="120" bind:value={filenamePattern} />
                 <span class="filename-tokens" aria-label="Available filename placeholders">
                   {#each ['name', 'id', 'date', 'time', 'year', 'month', 'day'] as token}<code>
@@ -798,16 +832,16 @@
     <div class="control-section">
       <h4>Try a real upload</h4>
       <p class="form-hint">
-        Choose an image to verify your new profile. The uploaded image will appear in its configured
+        Choose an image or H.264 MP4 recording to verify your new profile. The result will appear in its configured
         folder.
       </p>
       <label class="button full">
         <Icon name={testing ? 'loader' : 'upload'} class={testing ? 'spin' : ''} />{testing
           ? 'Testing…'
-          : 'Choose a test image'}<input
+          : 'Choose a test image or MP4'}<input
           class="visually-hidden"
           type="file"
-          accept="image/*"
+          accept="image/*,.mp4,.m4v"
           disabled={testing}
           onchange={(e) => {
             if (e.currentTarget.files?.[0]) test(e.currentTarget.files[0]);
@@ -837,6 +871,9 @@
   </Modal>{/if}
 
 <style>
+  .recording-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; margin: 24px 0; }
+  .recording-presets article { padding: 20px; border: 1px solid var(--line); border-radius: 12px; }
+  .recording-presets strong { display: block; color: var(--accent-ink); margin: 10px 0; }
   :global(.modal.upload-profile-modal) {
     width: min(100%, 720px);
     display: flex;

@@ -12,7 +12,7 @@ RUN --mount=type=bind,source=api,target=/source,readonly --mount=type=cache,targ
     cp -a /source/. /build/ && cd /build && cargo fmt --all -- --check && cargo build --release --locked && cargo test --release --locked && cp target/release/luma-api /build/luma-api
 
 FROM debian:bookworm-slim AS api
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libssl3 tesseract-ocr && rm -rf /var/lib/apt/lists/* && useradd --uid 10001 --create-home luma && mkdir -p /data && chown luma:luma /data
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libssl3 tesseract-ocr ffmpeg && rm -rf /var/lib/apt/lists/* && useradd --uid 10001 --create-home luma && mkdir -p /data && chown luma:luma /data
 COPY --from=api-build /build/luma-api /usr/local/bin/luma-api
 USER luma
 ENV DATA_DIR=/data

@@ -24,6 +24,9 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Added
 
+- ShareX H.264 MP4-to-GIF uploads with Fast/Balanced/Detail presets, bounded FFmpeg processing, ready direct links and conversion/ingest/total timing fields. The new Recordings & speed tab explains settings and shows test-upload timings; SXCU exports also support FileUploader. API containers now include FFmpeg/FFprobe and require a rebuild to use this capability.
+- A GIF-only library tab, GIF/APNG/frame-capture editor tabs, speed presets, use-playhead and clip-preview controls, planned frame counts, measured conversion time and explicit unlisted save-and-copy-link with link reuse.
+
 - Non-image files now use an image-editor-style workspace with a toolbar, preview stage, collapsible file inspector and responsive layout in both the media library and Files & Code. Existing video/code editing, playback, downloads and sharing remain format-specific.
 - Media library cards bring videos, audio, documents and code alongside images, with playback/download, sharing management and direct video editing. Completed uploads open in the library.
 - Video & GIF editor with clip trimming, FPS/dimensions/palette/loop controls, real GIF export, PNG frame capture, private library saves and captured-frame image editing. The compressor also accepts MP4/M4V/WebM for GIF/APNG/still exports. See `docs/VIDEO.md` for browser and resource limits.

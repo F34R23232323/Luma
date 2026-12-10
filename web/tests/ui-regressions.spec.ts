@@ -250,6 +250,35 @@ test('workspace sections have direct URLs and follow browser history', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('GIF library filter and ShareX recording presets are usable on desktop and mobile', async ({ page }) => {
+  const errors = await mockApp(page);
+  const request = page.waitForRequest((r) => r.url().includes('/api/v1/images?') && new URL(r.url()).searchParams.get('format') === 'gif');
+  await page.getByRole('button', { name: 'GIFs', exact: true }).click();
+  await request;
+  await expect(page.getByRole('button', { name: 'GIFs', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'Videos and files' })).toHaveCount(0);
+  await navigate(page, 'ShareX integration');
+  await page.getByRole('button', { name: 'Recordings & speed', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Fast GIF', exact: true })).toBeVisible();
+  await page.screenshot({ path: '../docs/screenshots/sharex-recordings.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.locator('.sidebar').evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: '../docs/screenshots/sharex-recordings-mobile.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: /^Upload profiles/ }).click();
+  const saved: any[] = [];
+  await page.route('**/api/v1/profiles/profile', async (route) => { saved.push(route.request().postDataJSON()); await route.fulfill({ json: { success: true } }); });
+  await page.getByRole('button', { name: 'Configure', exact: true }).click();
+  await page.getByText('Processing & links', { exact: true }).click();
+  await page.getByRole('combobox', { name: /Recording conversion/ }).click();
+  await page.getByRole('option', { name: 'Balanced GIF · 640px / 15 FPS', exact: true }).click();
+  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await expect.poll(() => saved.length).toBe(1);
+  expect(saved[0].options.video_gif).toBe('balanced');
+  expect(errors).toEqual([]);
+});
+
 test('gallery navigation hides old images throughout loading and ignores late responses', async ({
   page
 }) => {

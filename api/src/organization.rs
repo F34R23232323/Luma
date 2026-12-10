@@ -310,6 +310,7 @@ pub(crate) fn sxcu(
         config["Arguments"] =
             json!({"metadata":serde_json::to_string(&options.metadata).unwrap_or_default()});
     }
+    config["DestinationType"] = json!("ImageUploader, FileUploader");
     config
 }
 pub async fn profiles(State(app): State<App>, h: HeaderMap) -> Result<Json<Vec<Profile>>> {

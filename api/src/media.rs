@@ -187,7 +187,8 @@ pub async fn upload(
     Query(q): Query<UploadQuery>,
     mut multipart: Multipart,
 ) -> Result<Json<Value>> {
-    use tokio::io::AsyncWriteExt;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let started = std::time::Instant::now();
     let _permit = tokio::time::timeout(std::time::Duration::from_secs(5), app.upload.acquire())
         .await
         .map_err(|_| {
@@ -330,14 +331,58 @@ pub async fn upload(
     } else {
         None
     };
+    let converted = crate::uploads::TempFile::new(&app);
+    let mut header = [0u8; 12];
+    let header_len = tokio::fs::File::open(&input.0)
+        .await?
+        .read(&mut header)
+        .await?;
+    let is_recording = extras.is_some() && header_len == 12 && &header[4..8] == b"ftyp";
+    let conversion_started = std::time::Instant::now();
+    if is_recording {
+        // Scan the original container before FFprobe/FFmpeg ever parse it. Ingest
+        // applies the regular rate, policy, quota and scanner checks to the GIF.
+        crate::scanner::scan(&app, &input.0).await?;
+        crate::video::convert(
+            &app,
+            &input.0,
+            &converted.0,
+            &extras.as_ref().unwrap().video_gif,
+            max_size as u64,
+        )
+        .await?;
+        options.folder =
+            crate::uploads::route_path(&app, owner, options.folder, &options.relative_path).await?;
+        options.relative_path.clear();
+        let requested_expiry = options.expires_hours;
+        options = crate::spaces::folder_defaults(&app, owner, options.folder, options).await?;
+        crate::sharex::apply_profile_expiry(&mut options, source, profile, requested_expiry);
+        options.relative_path.clear();
+        options.use_folder_defaults = false;
+        options.format = "gif".into();
+    }
+    let conversion_ms = if is_recording {
+        conversion_started.elapsed().as_millis()
+    } else {
+        0
+    };
+    let ingest_started = std::time::Instant::now();
     let mut result = ingest(
-        &app, owner, &filename, &input.0, options, source, profile, None,
+        &app,
+        owner,
+        &filename,
+        if is_recording { &converted.0 } else { &input.0 },
+        options,
+        source,
+        profile,
+        None,
     )
     .await?;
     result["direct_url"] = result["url"].clone();
     if let Some(extra) = extras {
         crate::domains::profile_urls(&app, &extra, &mut result).await?;
     }
+    result["timings"] = json!({"conversion_ms":conversion_ms,"ingest_ms":ingest_started.elapsed().as_millis(),"total_ms":started.elapsed().as_millis()});
     Ok(Json(result))
 }
 pub async fn ingest(

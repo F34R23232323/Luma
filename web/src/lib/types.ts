@@ -80,6 +80,7 @@ export interface RoutingRule {
   subpath: string;
 }
 export interface ProfileOptions {
+  video_gif?: 'fast' | 'balanced' | 'detail' | 'disabled';
   upload?: {
     filename_pattern?: string;
     format?: string;

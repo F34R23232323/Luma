@@ -6,6 +6,8 @@ The workspace uses a theme-aware studio treatment: prominent library headings, a
 
 Interface motion covers card entrances, navigation and icon hovers, upload illustrations, dialogs, menus, filters, selection/favorite feedback, upload progress and completion, and loading states. Appearance offers full, subtle and disabled motion; system reduced-motion preferences take priority. Subtle mode removes decorative motion from the new effects and uses brief fades. Finite entrance animations release their transforms after completion so fixed dialogs and sticky controls retain their positioning.
 
+GIF/video workflows include a GIF-only library filter, GIF/APNG/frame editor tabs, Fast/Balanced/Detail presets, playhead capture, clip preview and explicit unlisted save-and-copy links. ShareX profile uploads accept bounded H.264 MP4 recordings and return a ready GIF with conversion/ingest/total timings; the Recordings & speed tab exposes the presets and last test timings. API containers include FFmpeg/FFprobe. See [VIDEO.md](VIDEO.md) for source-retention behavior, limits and deployment requirements.
+
 | Area | Implemented | Remaining / limitations |
 | --- | --- | --- |
 | Architecture | SvelteKit/TypeScript, modular Axum API, PostgreSQL migrations, Redis, Rust worker, local/S3 abstraction, Docker Compose | Independent production audit, HA/load testing |

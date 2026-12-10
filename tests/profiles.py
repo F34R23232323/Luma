@@ -1,5 +1,5 @@
 """Advanced ShareX contracts tested using the exported uploader configuration."""
-import io,json,secrets,unittest
+import io,json,secrets,unittest,pathlib
 from PIL import Image
 from integration import Client,initialize,BASE
 class Profiles(unittest.TestCase):
@@ -60,4 +60,44 @@ class Profiles(unittest.TestCase):
         p=self.profile(max_size=1024,options={'upload':{'format':'jpg','quality':65,'duplicates':'skip'}});r=self.upload(p['sxcu']);self.assertTrue(r['url'].endswith('.jpg'));self.assertEqual(self.upload(p['sxcu'])['id'],r['id']);self.upload(p['sxcu'],data=self.image()+b'0'*2048,status=413)
         folder=self.folder('Changed');self.call('/api/v1/profiles/'+p['id'],'PATCH',{'name':'Updated','folder_id':folder,'visibility':'private','tags':[],'date_routing':'none','options':{'upload':{'format':'webp'}}})
         image=self.upload(p['sxcu']);im=self.call('/api/v1/images/'+image['id']);self.assertEqual(im['folder_id'],folder);self.assertEqual(im['extension'],'webp');self.assertEqual(Client().request(image['url'])[0],404)
+    def test_recording_conversion_routes_real_mp4_and_returns_ready_gif(self):
+        clip=(pathlib.Path(__file__).resolve().parents[1]/'web/tests/fixtures/video-test.mp4').read_bytes()
+        folder=self.folder('Recordings')
+        self.call('/api/v1/folders/'+folder,'PATCH',{'name':'Recordings','defaults':{'format':'jpg','expires_hours':48}})
+        p=self.profile(expires_hours=24,options={'video_gif':'fast','rules':[{'kind':'mime','pattern':'video/mp4','folder_id':folder}]})
+        self.assertIn('FileUploader',p['sxcu']['DestinationType'])
+        result=self.upload(p['sxcu'],'capture.mp4',clip)
+        self.assertTrue(result['url'].endswith('.gif'),result)
+        self.assertGreater(result['timings']['conversion_ms'],0)
+        im=self.call('/api/v1/images/'+result['id'])
+        self.assertEqual(im['folder_id'],folder)
+        self.assertEqual(im['source'],'ShareX')
+        self.assertEqual(im['original_filename'],'capture.mp4')
+        self.assertIsNotNone(im['expires_at'])
+        from datetime import datetime
+        lifetime=(datetime.fromisoformat(im['expires_at'].replace('Z','+00:00'))-datetime.fromisoformat(im['created_at'].replace('Z','+00:00'))).total_seconds()
+        self.assertAlmostEqual(lifetime,24*3600,delta=2)
+        status,data,headers=Client().request(result['url'],raw=True)
+        self.assertEqual(status,200)
+        self.assertEqual(headers['Content-Type'],'image/gif')
+        gif=Image.open(io.BytesIO(data))
+        self.assertGreater(gif.n_frames,1)
+        self.assertEqual(gif.size,(160,90))
+        self.assertEqual(self.call('/api/v1/files')['files'],[])
+        self.assertEqual(self.call('/api/v1/images?format=gif')['total'],1)
+
+    def test_recording_private_disable_size_and_invalid_container(self):
+        clip=(pathlib.Path(__file__).resolve().parents[1]/'web/tests/fixtures/video-test.mp4').read_bytes()
+        p=self.profile(visibility='private',options={'video_gif':'balanced'})
+        result=self.upload(p['sxcu'],'private.mp4',clip)
+        self.assertEqual(Client().request(result['url'],raw=True)[0],404)
+        self.assertEqual(self.client.request(result['url'],raw=True)[0],200)
+        disabled=self.profile(options={'video_gif':'disabled'})
+        self.upload(disabled['sxcu'],'disabled.mp4',clip,status=400)
+        self.upload(p['sxcu'],'invalid.mp4',b'\0\0\0\x18ftypmp42not-a-video',status=400)
+        small=self.profile(max_size=1024)
+        self.upload(small['sxcu'],'large.mp4',clip,status=413)
+        self.call('/api/v1/profiles/'+p['id'],'DELETE')
+        self.upload(p['sxcu'],'revoked.mp4',clip,status=401)
+
 if __name__=='__main__':unittest.main(verbosity=2)

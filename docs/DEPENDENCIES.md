@@ -1,5 +1,9 @@
 # Dependency review
 
+## Recording runtime dependency — 2026-12-10
+
+The API runtime image now installs Debian's `ffmpeg` package (including `ffprobe`) for bounded ShareX H.264 MP4-to-GIF imports. Native deployments need both executables on PATH. This is an OS package addition; npm and Cargo lockfiles did not change. Rebuild API images to receive distribution security updates. FFmpeg's packaged copyright/license notices remain under `/usr/share/doc/ffmpeg`; package source is available from Debian. The historical npm/Cargo audit below does not cover this OS package or assert its current advisory status.
+
 Reviewed on **2026-11-27** against the supplied lockfiles. This is a dependency advisory check and application reachability review, not an independent security audit.
 
 ## Current result

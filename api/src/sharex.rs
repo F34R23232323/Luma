@@ -16,6 +16,7 @@ pub struct ProfileOptions {
     pub metadata: BTreeMap<String, String>,
     pub url_kind: String,
     pub domain_id: Option<Uuid>,
+    pub video_gif: String,
 }
 impl Default for ProfileOptions {
     fn default() -> Self {
@@ -25,6 +26,7 @@ impl Default for ProfileOptions {
             metadata: BTreeMap::new(),
             url_kind: "direct".into(),
             domain_id: None,
+            video_gif: "fast".into(),
         }
     }
 }
@@ -51,6 +53,11 @@ impl Default for Rule {
 impl ProfileOptions {
     pub async fn validate(&self, app: &App, owner: Uuid) -> Result<()> {
         self.upload.validate(app, owner).await?;
+        if self.video_gif != "disabled" && crate::video::preset(&self.video_gif).is_none() {
+            return Err(Error::bad(
+                "Choose Fast, Balanced, Detail or Disabled recording conversion.",
+            ));
+        }
         if let Some(id) = self.domain_id {
             let domain = crate::domains::selected(app, id).await?;
             if (self.url_kind == "short" && domain.kind != "short")
@@ -153,9 +160,13 @@ pub async fn route(
     let mut file = tokio::fs::File::open(input).await?;
     let mut signature = [0u8; 64];
     let n = file.read(&mut signature).await?;
-    let mime = image::guess_format(&signature[..n])
-        .map(|f| f.to_mime_type())
-        .unwrap_or("application/octet-stream");
+    let mime = if signature.get(4..8) == Some(b"ftyp") && n >= 12 {
+        "video/mp4"
+    } else {
+        image::guess_format(&signature[..n])
+            .map(|f| f.to_mime_type())
+            .unwrap_or("application/octet-stream")
+    };
     for rule in &extras.rules {
         if rule.kind == "metadata" && !metadata.contains_key(&rule.key) {
             continue;

@@ -32,6 +32,7 @@ mod storage;
 mod transforms;
 mod uploads;
 mod versions;
+mod video;
 mod worker;
 use axum::{
     extract::DefaultBodyLimit,

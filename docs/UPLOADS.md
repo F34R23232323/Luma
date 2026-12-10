@@ -4,6 +4,8 @@ All image imports pass through the same signature/decoder validation, normalizat
 
 ## Resumable uploads
 
+ShareX profile bearer uploads also accept bounded H.264 MP4 recordings and convert them to GIF using `options.video_gif` (`fast`, `balanced`, `detail`, `disabled`; default `fast`). This applies only to `/api/v1/upload` with a profile token, not general resumable/file uploads. See [VIDEO.md](VIDEO.md#sharex-mp4--gif) for limits, privacy, FFmpeg requirements and timing fields. Recording output stays GIF after folder defaults; explicit profile expiry is preserved. Updated SXCU exports register both image and file uploader destinations.
+
 Paste an image with **Ctrl+V / ⌘V** in the workspace to open the upload queue, or paste repeatedly inside the dialog to add more images. **Paste images** also reads image data from the clipboard when the browser grants access (HTTPS or localhost). Text/URL fields keep ordinary text paste. Uploads still require the Upload images button. In **Image editor**, use **Paste image** or the same shortcut to edit locally before uploading; existing unsaved edits retain their replacement confirmation. Clipboard buttons explain the keyboard fallback when access is denied.
 
 `POST /api/v1/uploads` accepts `filename`, `size`, optional `fingerprint` (lowercase SHA-256 of the exact original bytes), and optional `options`. It returns an upload ID, 1 MiB chunk size and 24-hour expiration. Send `PATCH /api/v1/uploads/{id}` with `Content-Type: application/octet-stream`, `Upload-Offset` and up to 1 MiB of bytes. Offset conflicts return 409. Read `GET /api/v1/uploads/{id}` to recover the confirmed offset. File data is synced before committing that offset; a retry truncates uncommitted trailing bytes.

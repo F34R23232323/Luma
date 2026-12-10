@@ -77,7 +77,7 @@ notes={
  'files.revoke':'Owner-only capability revocation. Uses shares:write scope and share permission.',
  'files.remove':'Owner-only permanent deletion and link revocation. Storage is queued for existing garbage collection. Uses images:delete scope and library permission.',
  'media.list':'Lists owned images across folders by default. Set unfiled=true to include only images without a folder; folder selects one exact folder. Filters apply before pagination and totals.',
- 'media.upload':'Multipart field file. Profile bearer tokens apply live server-side routing and cannot override it through query parameters. Session or personal upload tokens use upload defaults.',
+ 'media.upload':'Multipart field file. Profile bearer tokens apply live server-side routing and cannot override it through query parameters. Profile H.264 MP4 recordings up to 30 seconds convert to GIF using options.video_gif (fast/balanced/detail/disabled); ready URLs include conversion_ms/ingest_ms/total_ms under timings. Session or personal upload tokens use image upload defaults. See docs/VIDEO.md for recording bounds and FFmpeg requirements.',
  'media.update':'Only the owner may change metadata. clear_folder removes membership; restore restores trash. Moderation blocks require a moderator to release.',
  'uploads.chunk':'Raw binary chunk, maximum 1 MiB. Upload-Offset must exactly match the persisted offset. Retry after checking the current session offset.',
  'uploads.start':'Reserve a bounded resumable upload. Keep the returned ID and fingerprint to resume; complete only after sending every byte.',
