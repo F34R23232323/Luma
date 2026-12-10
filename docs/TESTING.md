@@ -1,5 +1,11 @@
 # Verification record
 
+## Workspace visual refresh — 2026-12-10
+
+`npm run check` passed with zero errors/warnings; the production build passed with the existing large-client-chunk advisory. Six focused Chrome UI regressions passed with a clean runner exit: section URLs/history, desktop/mobile custom dropdowns and ShareX configuration, desktop/mobile analytics and inspector layouts, and upload destination selection. These used mocked APIs, not backend integration.
+
+The focused documentation capture passed with a clean exit, including library, list, filters, folder, 390px mobile and light-theme previews. Screenshots use original synthetic artwork and were visually inspected for the main desktop, mobile and light layouts. The fixture now supplies an empty file inventory instead of a spurious API error. Initial local attempts hit restricted loopback/stuck Windows preview processes; restarting the isolated servers and running outside the sandbox resolved this. No deployment, full browser suite, live integrations or physical devices were verified. No dependencies or backend behavior changed.
+
 ## GIF and video card previews — 2026-12-10
 
 `npm run check` passed with zero errors/warnings and `npm run build` passed with the existing large-client-chunk advisory. All five video regression cases reported passing in installed Chrome with mocked APIs, including visibly changing GIF preview frames and decoded nonblank video pixels while paused, plus the existing playback/conversion/export flows. The runner stalled during Windows server teardown and was stopped after all case results; this is not a clean runner exit. The refreshed synthetic media-library screenshot was visually inspected. No live deployment or backend integration was tested. GIF previews use the full stored GIF and preserve its looping; video preview codec support remains browser-dependent.

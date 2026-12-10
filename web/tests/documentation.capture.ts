@@ -119,6 +119,12 @@ test('capture the public documentation tour with synthetic data', async ({ page,
       .click();
     await expect(page.locator('.media-card')).not.toHaveCount(0);
     await shot('folder-images', 'Images inside a folder');
+    await page.goto('/');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot('mobile-library', 'Mobile library');
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    await shot('library-light', 'Light theme library');
     return;
   }
   await page.getByRole('button', { name: 'Select Violet horizon', exact: true }).click();

@@ -1,0 +1,182 @@
+/* Workspace studio treatment. All colors inherit the selected appearance. */
+.app-shell .sidebar {
+  background: var(--sidebar);
+  padding-top: 24px;
+}
+.app-shell .brand { letter-spacing: -1.7px; }
+.app-shell .workspace-button {
+  background: var(--surface);
+  border-radius: 12px;
+  margin-top: 24px;
+}
+.app-shell .nav-label {
+  font-size: 0.625rem;
+  letter-spacing: 1.8px;
+  font-weight: 650;
+}
+.app-shell .sidebar nav > button { border-radius: 9px; }
+.app-shell .sidebar nav > button.active {
+  background: color-mix(in srgb, var(--accent) 13%, var(--sidebar));
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+  box-shadow: inset 3px 0 var(--accent);
+  color: var(--text);
+}
+.app-shell .sidebar nav > button.active .nav-count {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+.app-shell .storage-card {
+  border-radius: 12px;
+  background: var(--surface);
+}
+.app-shell .command-trigger {
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px 12px;
+}
+.app-shell .breadcrumb > strong { color: var(--text); }
+.app-shell .main-content {
+  background-image: radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 45%);
+}
+.app-shell .gallery-heading { margin-bottom: 26px; }
+.app-shell .gallery-heading .eyebrow {
+  color: var(--accent-ink, var(--accent));
+  font-size: 0.625rem;
+  letter-spacing: 2px;
+  font-weight: 650;
+}
+.app-shell .gallery-heading h1 {
+  font-size: clamp(2rem, 3.1vw, 3rem);
+  font-weight: 650;
+  letter-spacing: -1.8px;
+}
+.app-shell .button { border-radius: 9px; }
+.app-shell .panel { border-radius: 16px; background: var(--surface); }
+.app-shell .stat-card {
+  border-radius: 14px;
+  background: var(--surface);
+  border-top: 2px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.app-shell .stat-card > strong { font-weight: 650; font-variant-numeric: tabular-nums; }
+.app-shell .stat-card > div > svg { color: var(--accent-ink, var(--accent)); }
+.app-shell .button.primary {
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 32%, var(--bg));
+  font-weight: 600;
+}
+.app-shell .quick-upload {
+  position: relative;
+  min-height: 156px;
+  padding: 28px;
+  gap: 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: 18px;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 11%, var(--surface)), var(--surface) 75%);
+  overflow: hidden;
+}
+.app-shell .quick-upload:hover {
+  border-color: var(--accent-ink, var(--accent));
+  background-color: var(--surface-hover);
+}
+.app-shell .quick-upload-icon {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 0;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.app-shell .upload-eyebrow {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 0.5625rem;
+  letter-spacing: 1.6px;
+  font-weight: 650;
+  color: var(--accent-ink, var(--accent));
+}
+.app-shell .quick-upload strong {
+  font-size: clamp(1.1rem, 1.6vw, 1.5rem);
+  letter-spacing: -0.65px;
+  font-weight: 600;
+}
+.app-shell .quick-upload > div > span { color: var(--muted); }
+.app-shell .upload-formats { display: none; }
+.app-shell .upload-art {
+  position: relative;
+  width: 155px;
+  height: 100px;
+  flex-shrink: 0;
+  margin-left: auto;
+  pointer-events: none;
+}
+.app-shell .upload-art .art-frame {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 88px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--accent-ink, var(--accent));
+  box-shadow: 0 12px 24px #0002;
+  margin: 0;
+}
+.app-shell .art-frame-back { left: 14px; top: 1px; transform: rotate(-16deg); }
+.app-shell .upload-art .art-frame-front {
+  left: 65px;
+  top: 15px;
+  transform: rotate(12deg);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+.app-shell .upload-art .art-spark {
+  position: absolute;
+  right: 0;
+  top: -12px;
+  font-size: 26px;
+  color: var(--accent-ink, var(--accent));
+  margin: 0;
+}
+.app-shell .folder-quick {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 17px 14px;
+}
+.app-shell .folder-quick:hover { border-color: var(--accent-ink, var(--accent)); }
+.app-shell .folder-color { width: 40px; height: 40px; border-radius: 11px; }
+.app-shell .library-toolbar { margin-top: 8px; }
+.app-shell .media-grid .media-card {
+  padding: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: border-color 0.2s;
+}
+.app-shell .media-grid .media-card:hover,
+.app-shell .media-grid .media-card:focus-within { border-color: var(--accent-ink, var(--accent)); }
+.app-shell .media-grid .media-info { padding: 12px 7px 8px; }
+.app-shell .media-grid .media-info strong { font-weight: 550; }
+.app-shell .media-visual { border-color: var(--line-soft); }
+:root[data-effects='off'] .app-shell .main-content,
+:root[data-effects='off'] .app-shell .quick-upload { background-image: none; }
+@media (min-width: 1100px) {
+  .app-shell .main-content { padding: 38px 40px 24px; }
+}
+@media (max-width: 1100px) {
+  .app-shell .upload-art { display: none; }
+}
+@media (max-width: 600px) {
+  .app-shell .quick-upload { min-height: 130px; padding: 20px 16px; gap: 14px; border-radius: 14px; }
+  .app-shell .quick-upload-icon { width: 40px; height: 40px; border-radius: 12px; }
+  .app-shell .upload-eyebrow { font-size: 0.5rem; letter-spacing: 1px; }
+  .app-shell .quick-upload strong { font-size: 1.125rem; }
+  .app-shell .quick-upload > div > span { font-size: 0.75rem; }
+  .app-shell .command-trigger { padding: 7px; }
+  .app-shell .gallery-heading h1 { letter-spacing: -1.2px; }
+  .app-shell .media-grid .media-info { padding: 10px 3px 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .media-grid .media-card { transition: none; }
+}

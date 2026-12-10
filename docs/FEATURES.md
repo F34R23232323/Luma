@@ -2,6 +2,8 @@
 
 This matrix maps the delivered implementation to the 31-section brief. Limits and deployment-specific manual checks are explicit; verification is recorded in TESTING.md.
 
+The workspace uses a theme-aware studio treatment: prominent library headings, an illustrated upload area, framed media/folder cards, clear active navigation and coordinated dashboard panels. Desktop, light-theme and mobile examples are available in `screenshots/library.png`, `screenshots/library-light.png` and `screenshots/mobile-library.png`; these use synthetic fixtures.
+
 | Area | Implemented | Remaining / limitations |
 | --- | --- | --- |
 | Architecture | SvelteKit/TypeScript, modular Axum API, PostgreSQL migrations, Redis, Rust worker, local/S3 abstraction, Docker Compose | Independent production audit, HA/load testing |

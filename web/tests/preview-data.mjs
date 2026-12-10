@@ -555,6 +555,7 @@ export function responseFor(path, query = new URLSearchParams(), mode = 'workspa
     ].includes(path)
   )
     return [];
+  if (path === '/files') return { files: [], more: false };
   return undefined;
 }
 

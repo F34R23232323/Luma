@@ -4,6 +4,10 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ## Unreleased
 
+### Changed
+
+- Refreshed the workspace with stronger typography, an illustrated upload area, clearer active navigation, framed media and folder cards, and coordinated dashboard panels. Styling follows the selected theme and accent, including light mode and compact mobile layouts.
+
 ### Fixed
 
 - Library video cards now load a paused video frame before opening. GIF cards play the full GIF directly in both grid and list layouts instead of depending on generated thumbnails.

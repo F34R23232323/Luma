@@ -1,4 +1,5 @@
 <script lang="ts">
+  import './workspace.css';
   import { customSelect } from '#lib/custom-select.ts';
   import { workspacePage } from '#lib/workspace-routes.ts';
   import { goto } from '$app/navigation';
@@ -1030,7 +1031,7 @@
           {/key}
         {/if}
         {#if isGallery}
-          <div class="page-heading">
+          <div class="page-heading gallery-heading">
             <div class="eyebrow">
               {page === 'trash'
                 ? 'NOT GONE. JUST OUT OF SIGHT.'
@@ -1090,9 +1091,15 @@
               >
                 <div class="quick-upload-icon"><Icon name="upload" size={22} /></div>
                 <div>
-                  <strong>Make room for your next idea.</strong><span>
+                  <small class="upload-eyebrow">YOUR NEXT GREAT THING STARTS HERE</small>
+                  <strong>A home for everything you create.</strong><span>
                     Drop media here, or click to upload
                   </span>
+                </div>
+                <div class="upload-art" aria-hidden="true">
+                  <span class="art-frame art-frame-back"><Icon name="code" size={25} /></span>
+                  <span class="art-frame art-frame-front"><Icon name="image" size={30} /></span>
+                  <span class="art-spark">✦</span>
                 </div>
                 <span class="upload-formats">
                   Images, videos, audio & more<Icon name="plus" size={20} />
