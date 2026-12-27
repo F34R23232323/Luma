@@ -116,6 +116,10 @@ export function indexPixels(
   }
   return indices;
 }
+// A 12-bit prefix and 8-bit palette index uniquely address a dictionary
+// entry. Reuse 2 MiB per worker and clear only the entries we populated.
+let codes: Uint16Array | undefined;
+const used = new Uint32Array(4096);
 export function lzw(indices: Uint8Array, minimum: number) {
   const clear = 1 << minimum,
     end = clear + 1;
@@ -126,7 +130,10 @@ export function lzw(indices: Uint8Array, minimum: number) {
   // At most one 12-bit code per pixel plus periodic dictionary clears.
   const output = new Uint8Array(indices.length * 2 + 16);
   let length = 0;
-  const dictionary = new Map<number, number>();
+  const dictionary = codes ??= new Uint16Array(1 << 20);
+  const reset = () => {
+    for (let code = end + 1; code < next; code++) dictionary[used[code]] = 0;
+  };
   const write = (code: number) => {
     buffer |= code << held;
     held += bits;
@@ -140,23 +147,26 @@ export function lzw(indices: Uint8Array, minimum: number) {
   let prefix = indices[0];
   for (let i = 1; i < indices.length; i++) {
     const key = prefix * 256 + indices[i],
-      found = dictionary.get(key);
-    if (found !== undefined) {
+      found = dictionary[key];
+    if (found) {
       prefix = found;
       continue;
     }
     write(prefix);
     // The decoder inserts the previous entry one emitted code later than the encoder.
     if (next === 1 << bits && bits < 12) bits++;
-    if (next < 4096) dictionary.set(key, next++);
-    else {
+    if (next < 4096) {
+      used[next] = key;
+      dictionary[key] = next++;
+    } else {
       write(clear);
-      dictionary.clear();
+      reset();
       next = end + 1;
       bits = minimum + 1;
     }
     prefix = indices[i];
   }
+  reset();
   write(prefix);
   if (next === 1 << bits && bits < 12) bits++;
   write(end);

@@ -46,14 +46,16 @@ The existing compressor also accepts MP4/M4V/WebM. It uses its dimensions, fit/c
 
 ## Bounds
 
-Conversion runs locally using the browser's video decoder and the bundled GIF/APNG encoders in a worker. Only same-origin and browser-created blob media URLs are allowed by CSP. There are no new external services or runtime dependencies.
+Conversion runs locally using the browser's video decoder and bundled GIF/APNG encoders. Only same-origin and browser-created blob media URLs are allowed by CSP. The browser receives the MP4 reader with the GIF worker. There is no separate conversion service or CDN.
+
+On compatible browsers, streaming GIF export samples up to seven small frames for the palette. The worker then reads the MP4 with Mediabunny and uses WebCodecs to decode the requested timestamps in order. Decoded samples are closed as they are drawn. A browser without WebCodecs, a multi-track video with multiple video streams or an unsupported decoder uses the media element instead. If decoding stops mid-clip, the media element continues from the first missing frame. WebM, APNG and frame capture still use the media element.
 
 - Inputs and outputs: 20 MiB per file. Codec support depends on the browser; H.264 MP4 and VP9 WebM are covered by synthetic Chrome tests.
 - Source frames: up to 8,192 pixels per side and 16 megapixels. Source metadata is checked after the browser opens the container.
 - Clips start within the first 600 seconds and last up to 30 seconds. Output is limited to 4,096 pixels per side and 16 megapixels per frame.
 - Editor GIFs stream through a worker at 1–50 FPS, up to 1,500 frames and 6 billion sampled source pixels. GIF delays use whole hundredths of a second with at least two ticks per frame for playback compatibility. The encoder rounds cumulative timestamps to avoid drift and saves only changed regions. Colors come from a sample of the clip. High-motion footage can hit the file size limit quickly. Share the original video if you need exact colors, audio or higher frame rates.
 - Buffered exports such as APNG retain the 500-frame, 120-million-source-pixel and 32-million-output-pixel limits. The compressor also uses streaming for inside-fit video GIFs when automatic fitting is off or the clip exceeds those buffered limits. Streamed exports report their size against the target without multiple palette or frame-rate fitting passes.
-- Each conversion has a 90-second deadline, with cancellation and worker termination. Large videos with long keyframe intervals can be slow to seek. Infinite-duration/live/nonseekable media is rejected.
+- Each conversion has a 90-second deadline, with cancellation and worker termination. For a timeout, use a current WebCodecs-capable browser over HTTPS or localhost. Large videos with long keyframe intervals can be especially slow on the fallback path. If needed, shorten the clip or choose a smaller preset. Infinite-duration/live/nonseekable media is rejected.
 - No audio is included in GIF, APNG or captured images. Frame sampling follows requested timestamps; browser seeking and GIF centisecond timing can introduce rounding.
 
 The test clips under `web/tests/fixtures/video-test.mp4` and `.webm` are two-second 160×90 FFmpeg `testsrc2` patterns encoded as H.264 and VP9. The synthetic H.264 fixtures `hd-screen.mp4` and `long-screen.mp4` use a moving rectangle at 30 FPS to exercise HD motion and longer trims. They contain no private media. Run `npm --prefix web run test:ui -- video-regressions` to exercise actual decoding, GIF frame content/duration, capture, cancellation and UI navigation with mocked APIs. See [TESTING.md](TESTING.md) for current validation and [SCREENSHOTS.md](SCREENSHOTS.md) for synthetic previews.

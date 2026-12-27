@@ -1,7 +1,17 @@
 import { lzw, paletteFor, type Frame } from './compression-codecs';
 import { MAX_FILE } from './compression';
+import { BlobSource, Input, MP4, VideoSampleSink } from 'mediabunny';
 
+type Clip = {
+  file: File;
+  timestamps: number[];
+  duration: number;
+  fps: number;
+  sourceWidth: number;
+  sourceHeight: number;
+};
 type Start = {
+  clip?: Clip;
   samples: Frame[];
   colors: number;
   width: number;
@@ -13,8 +23,11 @@ const le = (n: number) => [n & 255, n >> 8];
 const parts: Uint8Array<ArrayBuffer>[] = [];
 const lookup = new Uint8Array(32768);
 let palette: number[][], previous: Uint8Array, width: number, height: number, power: number;
+let delta: Uint8Array;
+let lastPixels: Uint32Array | undefined;
 let elapsed = 0,
-  size = 1;
+  size = 1,
+  encoded = 0;
 
 function begin(options: Start) {
   ({ width, height } = options);
@@ -36,6 +49,7 @@ function begin(options: Start) {
     );
   size += parts.reduce((sum, part) => sum + part.length, 0);
   previous = new Uint8Array(width * height);
+  delta = new Uint8Array(width * height);
 }
 
 function nearest(r: number, g: number, b: number) {
@@ -52,16 +66,22 @@ function nearest(r: number, g: number, b: number) {
   return match;
 }
 
-function append({ pixels, until }: Next) {
+function append({ pixels, until, last }: Next) {
   // The video canvas is opaque. Keep the last composited image, and transmit
   // only the changed rectangle, using transparent index zero for unchanged pixels.
   let left = width,
     right = -1,
     top = height,
     bottom = -1;
-  const delta = new Uint8Array(width * height);
+  // Most screen recordings have large static areas. Compare complete pixels
+  // before palette lookup, retaining at most one extra 16 MiB RGBA buffer.
+  const words = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.length / 4);
+  const prior = lastPixels;
+  if (pixels.byteLength <= 16 * 1024 * 1024) lastPixels = words;
+  delta.fill(0);
   for (let y = 0, i = 0; y < height; y++) {
     for (let x = 0; x < width; x++, i++) {
+      if (prior && prior[i] === words[i]) continue;
       const r = pixels[i * 4],
         g = pixels[i * 4 + 1],
         b = pixels[i * 4 + 2];
@@ -105,26 +125,76 @@ function append({ pixels, until }: Next) {
   ]);
   const data = lzw(delta.subarray(0, w * h), Math.max(2, power));
   size += descriptor.length + data.length;
-  if (size > MAX_FILE) return false;
+  if (size > MAX_FILE) {
+    self.postMessage({ tooLarge: encoded + 1 });
+    return false;
+  }
   parts.push(descriptor, data);
+  encoded++;
+  if (last) {
+    parts.push(new Uint8Array([0x3b]));
+    self.postMessage({ blob: new Blob(parts, { type: 'image/gif' }), duration: elapsed / 100 });
+    return false;
+  }
   return true;
 }
 
-self.onmessage = ({ data }: MessageEvent<Start | Next>) => {
+// Decode requested timestamps in presentation order. Keep the demuxer,
+// decoder and canvas in this disposable worker, with no network source.
+async function* decode(clip: Clip): AsyncGenerator<Uint8ClampedArray> {
+  if (typeof VideoDecoder === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
+  const input = new Input({ source: new BlobSource(clip.file), formats: [MP4] });
   try {
-    if ('samples' in data) begin(data);
-    else {
-      if (!append(data)) {
-        self.postMessage({ tooLarge: true });
-        return;
+    const tracks = await input.getVideoTracks();
+    const track = tracks[0];
+    if (tracks.length !== 1 || !(await track.canDecode())) return;
+    const w = await track.getCodedWidth(),
+      h = await track.getCodedHeight();
+    if (
+      w > 8192 ||
+      h > 8192 ||
+      w * h > 16000000 ||
+      (await track.getDisplayWidth()) !== clip.sourceWidth ||
+      (await track.getDisplayHeight()) !== clip.sourceHeight
+    )
+      return;
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+    if (!ctx) return;
+    const sink = new VideoSampleSink(track);
+    for await (const sample of sink.samplesAtTimestamps(clip.timestamps)) {
+      if (!sample) return;
+      try {
+        sample.draw(ctx, 0, 0, width, height);
+      } finally {
+        sample.close();
       }
-      if (data.last) {
-        parts.push(new Uint8Array([0x3b]));
-        self.postMessage({ blob: new Blob(parts, { type: 'image/gif' }), duration: elapsed / 100 });
-        return;
-      }
+      yield ctx.getImageData(0, 0, width, height).data;
     }
-    self.postMessage({ ready: true });
+  } catch {
+    // The browser's media element may still support this codec/container.
+    // Only decode failures can resume there, never encoder errors or limits.
+    return;
+  } finally {
+    input.dispose();
+  }
+}
+
+self.onmessage = async ({ data }: MessageEvent<Start | Next>) => {
+  try {
+    if ('samples' in data) {
+      begin(data);
+      const { clip } = data;
+      if (clip) {
+        for await (const pixels of decode(clip)) {
+          const last = encoded + 1 === clip.timestamps.length;
+          const until = last ? clip.duration : (encoded + 1) / clip.fps;
+          if (!append({ pixels, until, last })) return;
+          self.postMessage({ progress: encoded });
+        }
+      }
+      self.postMessage({ resumeAt: encoded });
+    } else if (append(data)) self.postMessage({ ready: true });
   } catch (e) {
     self.postMessage({ error: (e as Error).message });
   }

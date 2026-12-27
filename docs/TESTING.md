@@ -1,5 +1,13 @@
 # Verification record
 
+## MP4 conversion timeout — 2026-12-27
+
+The previous production build (7c70bab) hit the 90-second deadline after 474 media-element seeks on a local synthetic H.264 recording. The same 24-second, 1920×1080, 30 FPS clip with a moving rectangle over a grid and a 240-frame keyframe interval completed in 13.95 seconds of editor time on the updated production build. It produced 720 frames, 24.00 seconds and about 1.1 MB with seven palette seeks. These are individual Chrome measurements on this machine. A separate noisy MP4 still triggered the 20 MiB guard. Its suggested 706×397 retry completed in 1.25 seconds with zero upload requests.
+
+All 21 video and compressor Playwright cases passed in installed Chrome against the production Node build and mock APIs. The HD regression checks at most seven detached-video seeks and decodes the GIF to verify all 63 distinct positions and cumulative timing. New checks cover WebCodecs being unavailable, advancing the browser clock past the deadline during encoding, manual cancellation, zero uploads on both failures and successful retry. Svelte checks reported zero errors and warnings. The production build passed with the large-chunk advisory. The local Node version was 22.16.0, below SvelteKit's declared 22.17 minimum. CI uses Node 24.
+
+No live upload, user recording, deployment or cross-browser speed was tested. The slower fallback and difficult inputs can still hit the deadline.
+
 ## Website GIF links and source settings — 2026-12-27
 
 `npm --prefix web run check` passed with zero errors or warnings. The Node production build passed with the existing large-chunk advisory. All 23 video, compressor and file Playwright cases passed in installed Chrome against that build using a local host-check stub and mocked browser APIs. An initial development-server run had three unrelated file test failures during Vite dependency reload and with an incorrect branding stub. The production rerun used the preview server's 404 behavior for non-host requests.

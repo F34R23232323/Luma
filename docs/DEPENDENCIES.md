@@ -1,5 +1,9 @@
 # Dependency review
 
+## Browser MP4 decoding — 2026-12-27
+
+The GIF export worker uses Mediabunny 1.66.8 (MPL-2.0) with a local Blob input and the MP4 reader. The pinned npm dependency adds two DOM type packages. The worker is bundled with the web client. Source and license details are distributed in [the Mediabunny notice](../web/static/licenses/mediabunny.txt). Rebuild the web image with the updated npm lockfile. No API image or database change is needed for this browser optimization.
+
 ## Recording runtime dependency — 2026-12-10
 
 The API runtime image now installs Debian's `ffmpeg` package (including `ffprobe`) for bounded ShareX H.264 MP4-to-GIF imports. Native deployments need both executables on PATH. This is an OS package addition; npm and Cargo lockfiles did not change. Rebuild API images to receive distribution security updates. FFmpeg's packaged copyright/license notices remain under `/usr/share/doc/ffmpeg`; package source is available from Debian. The historical npm/Cargo audit below does not cover this OS package or assert its current advisory status.

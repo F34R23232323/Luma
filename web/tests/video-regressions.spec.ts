@@ -29,13 +29,33 @@ const media = [
   }
 ];
 
+// Count seeks on the detached converter, excluding the visible library previews.
+async function watchSeeks(page: Page) {
+  await page.addInitScript(() => {
+    const create = document.createElement.bind(document);
+    document.createElement = ((tag: string, options?: ElementCreationOptions) => {
+      const el = create(tag, options);
+      if (el instanceof HTMLVideoElement) el.addEventListener('seeking', () => {
+        if (!el.isConnected) {
+          const root = document.documentElement;
+          root.dataset.seeks = String(Number(root.dataset.seeks || 0) + 1);
+        }
+      });
+      return el;
+    }) as typeof document.createElement;
+  });
+  return () => page.evaluate(() => Number(document.documentElement.dataset.seeks || 0));
+}
+
 test('one click shares the full HD MP4 at source cadence beyond the old buffered limit', async ({ page, context }) => {
   const { errors, uploads, bodies } = await mock(page, 'hd-screen.mp4');
+  const seeks = await watchSeeks(page);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByRole('button', { name: 'Create unlisted GIF link', exact: true }).click();
   const editor = page.getByRole('region', { name: 'Video editor', exact: true });
   await expect(editor.getByLabel('Unlisted media link')).toHaveValue(/gif-result.gif$/, { timeout: 35000 });
+  expect(await seeks()).toBeLessThanOrEqual(7);
   expect(uploads[0].options).toMatchObject({ format: 'gif', visibility: 'unlisted', use_folder_defaults: false });
   expect(Buffer.concat(bodies).subarray(0, 6).toString()).toBe('GIF89a');
   await editor.getByRole('button', { name: 'Copy GIF link' }).click();
@@ -64,6 +84,44 @@ test('one click shares the full HD MP4 at source cadence beyond the old buffered
     return [img.naturalWidth, img.naturalHeight, count, duration, positions.size];
   }, Buffer.concat(bodies).toString('base64'));
   expect(decoded).toEqual([1920, 1080, 63, 2100000, 63]);
+  expect(errors).toEqual([]);
+});
+
+test('MP4 conversion falls back when WebCodecs is unavailable', async ({ page }) => {
+  const { errors, uploads } = await mock(page);
+  const seeks = await watchSeeks(page);
+  await page.addInitScript(() => Object.defineProperty(window, 'VideoDecoder', { value: undefined }));
+  await page.goto('/workspace/editor');
+  await page.getByRole('button', { name: 'Video & GIF editor', exact: true }).click();
+  const editor = page.getByRole('region', { name: 'Video editor', exact: true });
+  await editor.getByLabel('Choose video to edit').setInputFiles('tests/fixtures/video-test.mp4');
+  await editor.getByRole('button', { name: 'Convert to GIF', exact: true }).click();
+  await expect(editor.locator('.result')).toContainText('20 frames');
+  expect(await seeks()).toBeGreaterThan(7);
+  expect(uploads).toHaveLength(0);
+  expect(errors).toEqual([]);
+});
+
+test('MP4 link timeout and cancellation are distinct, stop before upload and allow retry', async ({ page }) => {
+  const { errors, uploads } = await mock(page);
+  await page.goto('/workspace/editor');
+  await page.getByRole('button', { name: 'Video & GIF editor', exact: true }).click();
+  const editor = page.getByRole('region', { name: 'Video editor', exact: true });
+  await editor.getByLabel('Choose video to edit').setInputFiles('tests/fixtures/hd-screen.mp4');
+  await page.clock.install();
+  const share = editor.getByRole('button', { name: 'Create unlisted GIF link' });
+  await share.click();
+  await expect(editor.getByRole('status')).toContainText('Creating GIF');
+  await page.clock.fastForward(91000);
+  await expect(editor.getByRole('alert')).toContainText('90-second limit');
+  await share.click();
+  await editor.getByRole('button', { name: 'Cancel conversion' }).click();
+  await expect(editor.getByRole('alert')).toHaveText('Video conversion cancelled.');
+  expect(uploads).toHaveLength(0);
+  await editor.getByRole('button', { name: 'Fast', exact: true }).click();
+  await share.click();
+  await expect(editor.getByLabel('Unlisted media link')).toHaveValue(/gif-result.gif$/);
+  expect(uploads).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 

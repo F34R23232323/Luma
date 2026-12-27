@@ -34,10 +34,18 @@ export async function convertVideo(
   video.preload = 'auto';
   const url = URL.createObjectURL(file);
   const local = new AbortController();
-  const abort = () => local.abort();
+  const abort = () => local.abort(new Error('Video conversion cancelled.'));
   signal.addEventListener('abort', abort, { once: true });
-  if (signal.aborted) local.abort();
-  const timer = setTimeout(abort, 90000);
+  if (signal.aborted) abort();
+  const timer = setTimeout(
+    () =>
+      local.abort(
+        new Error(
+          'Video conversion reached the 90-second limit. Try a shorter clip or the Fast preset.'
+        )
+      ),
+    90000
+  );
   let worker: Worker | undefined;
   const wait = (event: string, action: () => void) =>
     new Promise<void>((resolve, reject) => {
@@ -58,13 +66,7 @@ export async function convertVideo(
       };
       const cancelled = () => {
         cleanup();
-        reject(
-          new Error(
-            signal.aborted
-              ? 'Cancelled.'
-              : 'Video processing exceeded 90 seconds. Choose a shorter or smaller clip.'
-          )
-        );
+        reject(local.signal.reason);
       };
       video.addEventListener(event, done, { once: true });
       video.addEventListener('error', fail, { once: true });
@@ -111,7 +113,7 @@ export async function convertVideo(
         'Choose GIF/APNG for a video clip, or disable Keep animation to capture a still.'
       );
     const seek = async (time: number) => {
-      if (local.signal.aborted) throw new Error('Video processing cancelled or timed out.');
+      local.signal.throwIfAborted();
       if (Math.abs(video.currentTime - time) > 0.000001)
         await wait('seeked', () => {
           video.currentTime = time;
@@ -138,6 +140,7 @@ export async function convertVideo(
       return await streamGif(
         worker,
         video,
+        mp4 && typeof VideoDecoder !== 'undefined' ? file : undefined,
         seek,
         settings,
         width,
@@ -181,7 +184,7 @@ export async function convertVideo(
       worker = new Worker(new URL('./video.worker.ts', import.meta.url), { type: 'module' });
       const cancelled = () => {
         worker?.terminate();
-        reject(new Error('Video processing cancelled or timed out.'));
+        reject(local.signal.reason);
       };
       local.signal.addEventListener('abort', cancelled, { once: true });
       worker.onmessage = ({ data }) => {
@@ -219,6 +222,7 @@ export async function convertVideo(
 async function streamGif(
   worker: Worker,
   video: HTMLVideoElement,
+  mp4: File | undefined,
   seek: (time: number) => Promise<void>,
   settings: CompressionSettings,
   width: number,
@@ -228,18 +232,31 @@ async function streamGif(
   signal: AbortSignal,
   progress: (message: string) => void
 ): Promise<CompressionResult> {
-  // Wait for each acknowledgement before decoding another frame. Only one
-  // full RGBA transfer can be in flight, independent of the clip length.
-  type Reply = { blob?: Blob; duration?: number; error?: string; tooLarge?: boolean };
+  type Reply = {
+    blob?: Blob;
+    duration?: number;
+    error?: string;
+    tooLarge?: number;
+    progress?: number;
+    resumeAt?: number;
+  };
+  const report = (frame: number) => progress(`Creating GIF · frame ${frame} of ${count}`);
   const send = (message: object, transfer: Transferable[]) =>
     new Promise<Reply>((resolve, reject) => {
-      const cancel = () => reject(new Error('Video processing cancelled or timed out.'));
+      const cancel = () => reject(signal.reason);
       if (signal.aborted) return cancel();
       signal.addEventListener('abort', cancel, { once: true });
       worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+        if (data.progress) {
+          report(data.progress);
+          return;
+        }
         signal.removeEventListener('abort', cancel);
         if (data.error) reject(new Error(data.error));
-        else resolve(data);
+        else if (data.tooLarge) {
+          const ratio = 0.85 * Math.sqrt(data.tooLarge / count);
+          reject(new GifSizeError(Math.max(1, Math.floor(Math.max(width, height) * ratio))));
+        } else resolve(data);
       };
       worker.onerror = () => {
         signal.removeEventListener('abort', cancel);
@@ -249,11 +266,13 @@ async function streamGif(
     });
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!;
-  const capture = async (frame: number) => {
-    // Sample just inside the frame. Seeking exactly to an NTSC/30 fps
-    // timestamp can round down to the previous presentation timestamp.
+  // Sample just inside the frame to avoid rounding to the previous timestamp.
+  const timestamps = Array.from({ length: count }, (_, frame) => {
     const offset = frame / settings.fps;
-    await seek(settings.start + offset + Math.min(0.001, (duration - offset) / 2));
+    return settings.start + offset + Math.min(0.001, (duration - offset) / 2);
+  });
+  const capture = async (frame: number) => {
+    await seek(timestamps[frame]);
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   };
@@ -269,42 +288,53 @@ async function streamGif(
       pixels: await capture(Math.round((i * (count - 1)) / Math.max(1, n - 1))),
       delay: 0
     });
-  await send(
-    { samples, width, height, colors: settings.colors, loop: settings.loop && count > 1 },
+  let result = await send(
+    {
+      samples,
+      width,
+      height,
+      colors: settings.colors,
+      loop: settings.loop && count > 1,
+      clip: mp4 && {
+        file: mp4,
+        timestamps,
+        duration,
+        fps: settings.fps,
+        sourceWidth: video.videoWidth,
+        sourceHeight: video.videoHeight
+      }
+    },
     samples.map((s) => s.pixels.buffer)
   );
-  canvas.width = width;
-  canvas.height = height;
-  const target = settings.targetKB * 1024;
-  for (let i = 0; i < count; i++) {
-    progress(`Creating GIF · frame ${i + 1} of ${count}`);
-    const pixels = await capture(i);
-    const last = i + 1 === count;
-    const result = await send({ pixels, until: last ? duration : (i + 1) / settings.fps, last }, [
-      pixels.buffer
-    ]);
-    if (result.tooLarge) {
-      // Estimate a retry size from how far we got, leaving room for scene changes.
-      const ratio = 0.85 * Math.sqrt((i + 1) / count);
-      throw new GifSizeError(Math.max(1, Math.floor(Math.max(width, height) * ratio)));
-    }
-    if (last && result.blob) {
-      const fits = result.blob.size <= target;
-      return {
-        blob: result.blob,
-        width,
-        height,
-        frames: count,
-        duration: result.duration!,
-        format: 'gif',
-        target,
-        fits,
-        notes: [
-          'Video exported without audio.',
-          ...(!fits ? ['Target not reached. Try a shorter clip or smaller dimensions.'] : [])
-        ]
-      };
+  // The decoder can be unavailable or fail partway through a clip. Keep the
+  // encoded prefix and send at most one fallback RGBA frame at a time.
+  if (result.resumeAt !== undefined) {
+    canvas.width = width;
+    canvas.height = height;
+    for (let i = result.resumeAt; i < count; i++) {
+      report(i + 1);
+      const pixels = await capture(i);
+      const last = i + 1 === count;
+      result = await send({ pixels, until: last ? duration : (i + 1) / settings.fps, last }, [
+        pixels.buffer
+      ]);
     }
   }
-  throw new Error('Could not finish the GIF.');
+  if (!result.blob || !result.duration) throw new Error('Could not finish the GIF.');
+  const target = settings.targetKB * 1024;
+  const fits = result.blob.size <= target;
+  return {
+    blob: result.blob,
+    width,
+    height,
+    frames: count,
+    duration: result.duration,
+    format: 'gif',
+    target,
+    fits,
+    notes: [
+      'Video exported without audio.',
+      ...(!fits ? ['Target not reached. Try a shorter clip or smaller dimensions.'] : [])
+    ]
+  };
 }
