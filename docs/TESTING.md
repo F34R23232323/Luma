@@ -1,5 +1,13 @@
 # Verification record
 
+## Website GIF links and source settings — 2026-12-27
+
+`npm --prefix web run check` passed with zero errors or warnings. The Node production build passed with the existing large-chunk advisory. All 23 video, compressor and file Playwright cases passed in installed Chrome against that build using a local host-check stub and mocked browser APIs. An initial development-server run had three unrelated file test failures during Vite dependency reload and with an incorrect branding stub. The production rerun used the preview server's 404 behavior for non-host requests.
+
+The HD test decoded the actual GIF bytes submitted to the mock upload endpoint. The 1920×1080 MP4 produced 63 distinct positions over 2.10 seconds at 30 FPS. A 31-second source waited for a trim, then exported 510 frames from 17 seconds. Coverage includes sharing permissions, link reuse, blocked clipboard fallback, edited settings, cancellation and private saves. A separate local noisy 1280×720 MP4 exceeded 20 MiB as a GIF. The suggested 706×397 retry yielded a 45-frame, 1.50-second GIF of about 15 MB with zero upload requests.
+
+The library and desktop/mobile editor previews use synthetic media. No live uploads, deployed API, real ShareX recording or other browser was tested for this change.
+
 ## GIF/video tools and ShareX recordings — 2026-12-10
 
 Svelte checks passed with zero errors/warnings and the production build passed with the existing large-client-chunk advisory. Six video browser regressions and four focused UI regressions passed in installed Chrome with mocked APIs. They cover actual GIF/APNG bytes and motion, local WebM conversion/cancellation, playhead/preset controls, unlisted save requests and link reuse, private saves, capture handoff, the GIF library filter, recording-preset persistence and desktop/mobile ShareX controls. Final editor/ShareX refinements were checked with three focused reruns. Refreshed previews use synthetic media and fictional accounts, not production content.

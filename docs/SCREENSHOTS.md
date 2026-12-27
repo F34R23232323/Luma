@@ -65,7 +65,7 @@ Added **28 November 2026** using synthetic artwork and real browser-local compre
 
 ### Media library and video editing
 
-Synthetic captures from 5 December 2026 show media beside images and actual browser-local conversion of a generated MP4 clip. Regenerate with `npm --prefix web run test:ui -- video-regressions`. [Video workflow and limits](VIDEO.md).
+Synthetic captures from 27 December 2026 show the unlisted GIF link action in the library and editor alongside a locally converted, manually trimmed MP4. Regenerate with `npm --prefix web run test:ui -- video-regressions`. [Video workflow and limits](VIDEO.md).
 
 | Media library | Video & GIF editor |
 | --- | --- |

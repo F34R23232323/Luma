@@ -61,7 +61,18 @@
   let editorMode = $state<'image' | 'video'>('image');
   let videoSource = $state<WorkspaceFile | null>(null);
   let capturedFrame = $state.raw<File | null>(null);
-  function editVideo(file: WorkspaceFile) { videoSource = { ...file }; editorMode = 'video'; void goto('/workspace/editor'); }
+  let linkRequest: WorkspaceFile | null = null;
+  async function editVideo(file: WorkspaceFile, shareGif = false) {
+    await goto('/workspace/editor');
+    editorMode = 'video';
+    videoSource = { ...file };
+    linkRequest = shareGif ? videoSource : null;
+  }
+  function takeLinkRequest(file: WorkspaceFile) {
+    if (linkRequest !== file) return false;
+    linkRequest = null;
+    return true;
+  }
   let user = $state<User | null>(null);
   let initialized = $state(true);
   let authOptions = $state({
@@ -1014,7 +1025,7 @@
             </div>
             <div hidden={page !== 'editor'}>
               <div class="media-editor-tabs" style="display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 8px" role="group" aria-label="Editor type"><button class="button" class:primary={editorMode === 'image'} aria-pressed={editorMode === 'image'} onclick={() => editorMode = 'image'}>Image editor</button><button class="button" class:primary={editorMode === 'video'} aria-pressed={editorMode === 'video'} onclick={() => editorMode = 'video'}>Video & GIF editor</button></div>
-              <div hidden={editorMode !== 'video'}>{#key videoSource}<VideoStudio active={page === 'editor' && editorMode === 'video'} incoming={videoSource} canUpload={can('upload')} canShare={can('share')} {refresh} editFrame={(file) => { capturedFrame = file; editorMode = 'image'; }}/>{/key}</div>
+              <div hidden={editorMode !== 'video'}>{#key videoSource}<VideoStudio active={page === 'editor' && editorMode === 'video'} incoming={videoSource} {takeLinkRequest} canUpload={can('upload')} canShare={can('share')} {refresh} editFrame={(file) => { capturedFrame = file; editorMode = 'image'; }}/>{/key}</div>
               <div hidden={editorMode !== 'image'}>
               <ImageStudio
                 owner={user.id}
@@ -1404,7 +1415,7 @@
                 Select all
               </button>
             </div>{/if}
-          {#if page === 'library' && !folder && !collection && !fileFormat}<MediaLibrary {search} openFileId={route.url.searchParams.get('file') || ''} revision={filesRevision} {editVideo} count={(n) => mediaCount = n}/>{/if}
+          {#if page === 'library' && !folder && !collection && !fileFormat}<MediaLibrary {search} openFileId={route.url.searchParams.get('file') || ''} revision={filesRevision} {editVideo} canLinkGif={can('upload') && can('share')} count={(n) => mediaCount = n}/>{/if}
           {#if loading && !images.length}<div class="skeleton-grid">
               {#each [1, 2, 3, 4, 5, 6, 7, 8] as i}<div
                   class="skeleton"

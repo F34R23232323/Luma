@@ -6,6 +6,8 @@ User-visible changes are recorded here alongside their Git commits. Release tags
 
 ### Changed
 
+- Choose **Create unlisted GIF link** from a video card, Files & Code or the video editor to convert and copy a direct link. GIFs default to the full clip up to 30 seconds, source dimensions up to 4,096px and detected MP4 frame rate up to 50 FPS. Streaming changed regions replaces the editor's buffered GIF limits. Oversized GIFs offer a smaller retry without silently reducing resolution. The source video stays unchanged.
+
 - Added coordinated interface motion: staggered card entrances, soft dialog reveals, dropdown and filter transitions, responsive upload illustrations, navigation/icon hovers, selection/favorite feedback, upload progress and completion animations. Subtle mode uses short fades; animation-off and system reduced-motion settings also disable viewer transitions and dialog movement.
 
 - Refreshed the workspace with stronger typography, an illustrated upload area, clearer active navigation, framed media and folder cards, and coordinated dashboard panels. Styling follows the selected theme and accent, including light mode and compact mobile layouts.

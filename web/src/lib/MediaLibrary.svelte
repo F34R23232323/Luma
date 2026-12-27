@@ -7,12 +7,14 @@
     search = '',
     revision = 0,
     editVideo,
+    canLinkGif = false,
     count = () => {},
     openFileId = ''
   }: {
     search?: string;
     revision?: number;
-    editVideo: (file: WorkspaceFile) => void;
+    editVideo: (file: WorkspaceFile, shareGif?: boolean) => void;
+    canLinkGif?: boolean;
     count?: (n: number) => void;
     openFileId?: string;
   } = $props();
@@ -124,7 +126,10 @@
               Open
             </button>{#if file.kind === 'video'}<button onclick={() => editVideo(file)}>
                 Edit / make GIF
-              </button>{/if}<a href={fileContent(file.id, '', true)}>Download</a>
+              </button>{#if canLinkGif}
+                <button class="gif-link" onclick={() => editVideo(file, true)}
+                  title="Create and copy a GIF anyone with the link can view">Create unlisted GIF link</button>
+              {/if}{/if}<a href={fileContent(file.id, '', true)}>Download</a>
           </div>
         </article>{/each}
     </div>
@@ -155,7 +160,12 @@
             }}
           >
             Edit video / make GIF
-          </button>{/if}
+          </button>
+          {#if canLinkGif}<button class="button" onclick={() => {
+            const file = selected!;
+            selected = null;
+            editVideo(file, true);
+          }}>Create unlisted GIF link</button>{/if}{/if}
         {#if selected?.kind === 'code'}<a
             class="button"
             href={'/workspace/files?file=' + selected.id}
@@ -269,7 +279,7 @@
     font-size: 12px;
     cursor: pointer;
   }
-  .actions button:hover {
+  .actions button:hover, .actions .gif-link {
     color: var(--accent);
   }
   nav {

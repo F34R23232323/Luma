@@ -19,7 +19,7 @@
     refresh?: () => void;
     revision?: number;
     openFileId?: string;
-    editVideo?: (file: WorkspaceFile) => void;
+    editVideo?: (file: WorkspaceFile, shareGif?: boolean) => void;
   } = $props();
   let files = $state<WorkspaceFile[]>([]);
   let more = $state(false);
@@ -310,9 +310,13 @@
           >
             Edit as new paste
           </button>{/if}
-        {#if selected?.kind === 'video'}<button class="button" onclick={() => editVideo(selected!)}>
+        {#if selected?.kind === 'video'}<button class="button" onclick={() => { editVideo(selected!); selected = null; }}>
             Edit video / make GIF
-          </button>{/if}
+          </button>
+          {#if canUpload && canShare}<button class="button" onclick={() => {
+            editVideo(selected!, true);
+            selected = null;
+          }}>Create unlisted GIF link</button>{/if}{/if}
       {/snippet}
       {#snippet inspector()}
         <div class="share-panel">

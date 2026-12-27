@@ -116,20 +116,22 @@ export function indexPixels(
   }
   return indices;
 }
-function lzw(indices: Uint8Array, minimum: number) {
+export function lzw(indices: Uint8Array, minimum: number) {
   const clear = 1 << minimum,
     end = clear + 1;
   let next = end + 1,
     bits = minimum + 1,
     buffer = 0,
     held = 0;
-  const output: number[] = [],
-    dictionary = new Map<number, number>();
+  // At most one 12-bit code per pixel plus periodic dictionary clears.
+  const output = new Uint8Array(indices.length * 2 + 16);
+  let length = 0;
+  const dictionary = new Map<number, number>();
   const write = (code: number) => {
     buffer |= code << held;
     held += bits;
     while (held >= 8) {
-      output.push(buffer & 255);
+      output[length++] = buffer & 255;
       buffer >>>= 8;
       held -= 8;
     }
@@ -158,12 +160,17 @@ function lzw(indices: Uint8Array, minimum: number) {
   write(prefix);
   if (next === 1 << bits && bits < 12) bits++;
   write(end);
-  if (held) output.push(buffer & 255);
-  const blocks: number[] = [minimum];
-  for (let i = 0; i < output.length; i += 255)
-    blocks.push(Math.min(255, output.length - i), ...output.slice(i, i + 255));
-  blocks.push(0);
-  return new Uint8Array(blocks);
+  if (held) output[length++] = buffer & 255;
+  const blocks = new Uint8Array(length + Math.ceil(length / 255) + 2);
+  blocks[0] = minimum;
+  let offset = 1;
+  for (let i = 0; i < length; i += 255) {
+    const block = output.subarray(i, Math.min(i + 255, length));
+    blocks[offset++] = block.length;
+    blocks.set(block, offset);
+    offset += block.length;
+  }
+  return blocks;
 }
 export function encodeGif(
   frames: Frame[],

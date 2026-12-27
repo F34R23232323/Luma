@@ -8,6 +8,12 @@ import type { Frame } from './compression-codecs';
 
 export const isVideo = (file: File) => /\.(mp4|m4v|webm)$/i.test(file.name);
 
+export class GifSizeError extends Error {
+  constructor(readonly suggestedEdge: number) {
+    super('This GIF exceeds 20 MiB. Try a smaller size or trim the clip.');
+  }
+}
+
 export async function convertVideo(
   file: File,
   settings: CompressionSettings,
@@ -85,10 +91,6 @@ export async function convertVideo(
       throw new Error('Clip start is past the end of the video.');
     const duration = Math.min(settings.duration, video.duration - settings.start);
     const count = settings.animation ? Math.ceil(duration * settings.fps) : 1;
-    if (count > 500 || count * video.videoWidth * video.videoHeight > 120000000)
-      throw new Error(
-        'Clip exceeds the 500-frame / 120-million-source-pixel budget. Reduce FPS or duration.'
-      );
     let width = settings.width,
       height = settings.height;
     if (settings.fit === 'inside') {
@@ -96,10 +98,6 @@ export async function convertVideo(
       width = Math.max(1, Math.round(video.videoWidth * scale));
       height = Math.max(1, Math.round(video.videoHeight * scale));
     }
-    if (count * width * height > 32000000)
-      throw new Error(
-        'Clip exceeds the 32-million-output-pixel budget. Reduce dimensions, FPS or duration.'
-      );
     const format =
       settings.format === 'auto'
         ? settings.animation
@@ -112,18 +110,55 @@ export async function convertVideo(
       throw new Error(
         'Choose GIF/APNG for a video clip, or disable Keep animation to capture a still.'
       );
+    const seek = async (time: number) => {
+      if (local.signal.aborted) throw new Error('Video processing cancelled or timed out.');
+      if (Math.abs(video.currentTime - time) > 0.000001)
+        await wait('seeked', () => {
+          video.currentTime = time;
+        });
+    };
+    const buffered = Math.min(
+      500,
+      Math.floor(120000000 / (video.videoWidth * video.videoHeight)),
+      Math.floor(32000000 / (width * height))
+    );
+    if (
+      format === 'gif' &&
+      settings.animation &&
+      settings.fit === 'inside' &&
+      (!settings.autoFit || count > buffered)
+    ) {
+      const maxFrames = Math.floor(6000000000 / (video.videoWidth * video.videoHeight));
+      const gifFrames = Math.max(1, Math.round(duration * settings.fps));
+      if (gifFrames > maxFrames)
+        throw new Error(
+          `At this resolution, trim to ${Math.floor((maxFrames * 10) / settings.fps) / 10}s or choose a lower frame rate.`
+        );
+      worker = new Worker(new URL('./video-gif.worker.ts', import.meta.url), { type: 'module' });
+      return await streamGif(
+        worker,
+        video,
+        seek,
+        settings,
+        width,
+        height,
+        gifFrames,
+        duration,
+        local.signal,
+        progress
+      );
+    }
+    if (count > buffered)
+      throw new Error(
+        `For this export, trim to ${Math.floor((buffered * 10) / settings.fps) / 10}s or use the GIF editor for longer clips.`
+      );
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     const frames: Frame[] = [];
     for (let i = 0; i < count; i++) {
-      if (local.signal.aborted) throw new Error('Video processing cancelled or timed out.');
-      const time = settings.start + i / settings.fps;
-      if (Math.abs(video.currentTime - time) > 0.000001)
-        await wait('seeked', () => {
-          video.currentTime = time;
-        });
+      await seek(settings.start + i / settings.fps);
       ctx.clearRect(0, 0, width, height);
       if (!settings.transparent || format === 'jpeg') {
         ctx.fillStyle = settings.background;
@@ -179,4 +214,97 @@ export async function convertVideo(
     video.load();
     URL.revokeObjectURL(url);
   }
+}
+
+async function streamGif(
+  worker: Worker,
+  video: HTMLVideoElement,
+  seek: (time: number) => Promise<void>,
+  settings: CompressionSettings,
+  width: number,
+  height: number,
+  count: number,
+  duration: number,
+  signal: AbortSignal,
+  progress: (message: string) => void
+): Promise<CompressionResult> {
+  // Wait for each acknowledgement before decoding another frame. Only one
+  // full RGBA transfer can be in flight, independent of the clip length.
+  type Reply = { blob?: Blob; duration?: number; error?: string; tooLarge?: boolean };
+  const send = (message: object, transfer: Transferable[]) =>
+    new Promise<Reply>((resolve, reject) => {
+      const cancel = () => reject(new Error('Video processing cancelled or timed out.'));
+      if (signal.aborted) return cancel();
+      signal.addEventListener('abort', cancel, { once: true });
+      worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+        signal.removeEventListener('abort', cancel);
+        if (data.error) reject(new Error(data.error));
+        else resolve(data);
+      };
+      worker.onerror = () => {
+        signal.removeEventListener('abort', cancel);
+        reject(new Error('The GIF encoder stopped. Try a smaller preset.'));
+      };
+      worker.postMessage(message, transfer);
+    });
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!;
+  const capture = async (frame: number) => {
+    // Sample just inside the frame. Seeking exactly to an NTSC/30 fps
+    // timestamp can round down to the previous presentation timestamp.
+    const offset = frame / settings.fps;
+    await seek(settings.start + offset + Math.min(0.001, (duration - offset) / 2));
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  };
+  progress('Sampling colors across the clip…');
+  const scale = Math.min(1, 180 / Math.max(width, height));
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  ctx.imageSmoothingEnabled = false;
+  const samples: Frame[] = [];
+  const n = Math.min(count, 7);
+  for (let i = 0; i < n; i++)
+    samples.push({
+      pixels: await capture(Math.round((i * (count - 1)) / Math.max(1, n - 1))),
+      delay: 0
+    });
+  await send(
+    { samples, width, height, colors: settings.colors, loop: settings.loop && count > 1 },
+    samples.map((s) => s.pixels.buffer)
+  );
+  canvas.width = width;
+  canvas.height = height;
+  const target = settings.targetKB * 1024;
+  for (let i = 0; i < count; i++) {
+    progress(`Creating GIF · frame ${i + 1} of ${count}`);
+    const pixels = await capture(i);
+    const last = i + 1 === count;
+    const result = await send({ pixels, until: last ? duration : (i + 1) / settings.fps, last }, [
+      pixels.buffer
+    ]);
+    if (result.tooLarge) {
+      // Estimate a retry size from how far we got, leaving room for scene changes.
+      const ratio = 0.85 * Math.sqrt((i + 1) / count);
+      throw new GifSizeError(Math.max(1, Math.floor(Math.max(width, height) * ratio)));
+    }
+    if (last && result.blob) {
+      const fits = result.blob.size <= target;
+      return {
+        blob: result.blob,
+        width,
+        height,
+        frames: count,
+        duration: result.duration!,
+        format: 'gif',
+        target,
+        fits,
+        notes: [
+          'Video exported without audio.',
+          ...(!fits ? ['Target not reached. Try a shorter clip or smaller dimensions.'] : [])
+        ]
+      };
+    }
+  }
+  throw new Error('Could not finish the GIF.');
 }
